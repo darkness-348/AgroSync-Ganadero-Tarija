@@ -112,14 +112,14 @@ class ActiveRecallState extends Equatable {
 
   @override
   List<Object?> get props => [
-        cola,
-        respuestaUsuario,
-        respuestaRevelada,
-        totalInicial,
-        idsDominadas,
-        idsReforzadas,
-        intentos,
-      ];
+    cola,
+    respuestaUsuario,
+    respuestaRevelada,
+    totalInicial,
+    idsDominadas,
+    idsReforzadas,
+    intentos,
+  ];
 }
 
 /// Única Fuente de Verdad (Single Source of Truth) inmutable del ciclo UDF.
@@ -129,6 +129,8 @@ class AgroState extends Equatable {
     required this.predios,
     required this.hatos,
     required this.animales,
+    this.errorCarga,
+    this.operacionEnCurso = false,
     required this.consultaBusqueda,
     required this.filtroEstadoSync,
     required this.mensajeError,
@@ -156,6 +158,22 @@ class AgroState extends Equatable {
   final List<Predio> predios;
   final List<Hato> hatos;
   final List<Animal> animales;
+  final String? errorCarga;
+  final bool operacionEnCurso;
+
+  List<Animal> get animalesVisibles {
+    final consulta = consultaBusqueda.trim().toLowerCase();
+    if (consulta.isEmpty && filtroEstadoSync == null) return animales;
+    return animales
+        .where((animal) {
+          return (filtroEstadoSync == null ||
+                  animal.estadoSync == filtroEstadoSync) &&
+              (animal.numeroCaravana.toLowerCase().contains(consulta) ||
+                  animal.raza.toLowerCase().contains(consulta));
+        })
+        .toList(growable: false);
+  }
+
   final String consultaBusqueda;
   final String? filtroEstadoSync;
   final String? mensajeError;
@@ -187,6 +205,8 @@ class AgroState extends Equatable {
 
   AgroState copyWith({
     bool? cargando,
+    Object? errorCarga = _sinCambio,
+    bool? operacionEnCurso,
     List<Predio>? predios,
     List<Hato>? hatos,
     List<Animal>? animales,
@@ -198,6 +218,10 @@ class AgroState extends Equatable {
   }) {
     return AgroState(
       cargando: cargando ?? this.cargando,
+      errorCarga: identical(errorCarga, _sinCambio)
+          ? this.errorCarga
+          : errorCarga as String?,
+      operacionEnCurso: operacionEnCurso ?? this.operacionEnCurso,
       predios: predios ?? this.predios,
       hatos: hatos ?? this.hatos,
       animales: animales ?? this.animales,
@@ -217,16 +241,18 @@ class AgroState extends Equatable {
 
   @override
   List<Object?> get props => [
-        cargando,
-        predios,
-        hatos,
-        animales,
-        consultaBusqueda,
-        filtroEstadoSync,
-        mensajeError,
-        mensajeExito,
-        activeRecall,
-      ];
+    cargando,
+    errorCarga,
+    operacionEnCurso,
+    predios,
+    hatos,
+    animales,
+    consultaBusqueda,
+    filtroEstadoSync,
+    mensajeError,
+    mensajeExito,
+    activeRecall,
+  ];
 }
 
 const Object _sinCambio = Object();

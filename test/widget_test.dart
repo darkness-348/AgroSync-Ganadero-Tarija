@@ -9,12 +9,21 @@ import 'package:material_ui/material_ui.dart';
 /// Doble de prueba en memoria que implementa AgroRepository para pruebas de UI/UDF
 /// deterministas dentro de FakeAsync (la persistencia real en SQLite se valida en sqlite_crud_test.dart).
 class _FakeAgroRepository implements AgroRepository {
+  _FakeAgroRepository({this.fallosDeCarga = 0, bool vacio = false})
+    : _animales = vacio ? [] : DatosSemillaAgroSync.animalesIniciales();
+
+  int fallosDeCarga;
   final List<Predio> _predios = DatosSemillaAgroSync.prediosIniciales();
   final List<Hato> _hatos = DatosSemillaAgroSync.hatosIniciales();
-  final List<Animal> _animales = DatosSemillaAgroSync.animalesIniciales();
+  final List<Animal> _animales;
 
   @override
-  Future<void> inicializar() async {}
+  Future<void> inicializar() async {
+    if (fallosDeCarga > 0) {
+      fallosDeCarga--;
+      throw StateError('Fallo de carga');
+    }
+  }
 
   @override
   Future<List<Predio>> obtenerPredios() async => List.unmodifiable(_predios);
@@ -80,83 +89,155 @@ class _FakeAgroRepository implements AgroRepository {
 }
 
 void main() {
+  testWidgets('CRUD, validación y confirmación visual de las fichas', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(430, 932);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final repository = _FakeAgroRepository();
+    await tester.pumpWidget(AgroSyncApp(repository: repository));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Caravana TJ-001'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('fab_nuevo_animal')));
+    await tester.pumpAndSettle();
+    final guardar = find.byKey(const Key('btn_guardar_animal'));
+    await tester.tap(guardar);
+    await tester.pumpAndSettle();
+    expect(find.text('La caravana es obligatoria.'), findsOneWidget);
+    expect(find.text('La raza es obligatoria.'), findsOneWidget);
+    expect(find.text('Selecciona la fecha de nacimiento.'), findsOneWidget);
+
+    final caravana = find.byKey(const Key('campo_caravana'));
+    final peso = find.byKey(const Key('campo_peso'));
+    await tester.enterText(caravana, ' tj-001 ');
+    await tester.enterText(peso, 'NaN');
+    await tester.pumpAndSettle();
+    expect(find.text('Esta caravana ya está registrada.'), findsOneWidget);
+    expect(find.text('Ingresa un peso válido mayor a 0.'), findsOneWidget);
+
+    await tester.enterText(caravana, 'TJ-010');
+    await tester.enterText(find.byKey(const Key('campo_raza')), 'Hereford');
+    await tester.enterText(peso, '395,25');
+    final hato = find.byKey(const Key('campo_hato'));
+    await tester.ensureVisible(hato);
+    await tester.tap(hato);
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.text(DatosSemillaAgroSync.hatosIniciales().first.nombre).last,
+    );
+    await tester.pumpAndSettle();
+    final fecha = find.byKey(const Key('campo_fecha_nacimiento'));
+    await tester.ensureVisible(fecha);
+    await tester.tap(fecha);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Seleccionar'));
+    await tester.pumpAndSettle();
+    await tester.tap(guardar);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Caravana "TJ-010" registrada.'), findsOneWidget);
+    expect((await repository.obtenerAnimales()).first.pesoActualKg, 395.25);
+    final editar = find.byKey(const Key('btn_editar_TJ-010'));
+    final inventario = find
+        .descendant(
+          of: find.byType(CustomScrollView),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    await tester.scrollUntilVisible(
+      editar.hitTestable(),
+      160,
+      scrollable: inventario,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(editar);
+    await tester.pumpAndSettle();
+    await tester.enterText(peso, '420.5');
+    await tester.tap(guardar);
+    await tester.pumpAndSettle();
+    expect(find.text('420.5 kg'), findsOneWidget);
+
+    final eliminar = find.byKey(const Key('btn_eliminar_TJ-010'));
+    await tester.scrollUntilVisible(
+      eliminar.hitTestable(),
+      120,
+      scrollable: inventario,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(eliminar);
+    await tester.pumpAndSettle();
+    expect(find.text('Confirmar eliminación'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('btn_confirmar_eliminar')));
+    await tester.pumpAndSettle();
+    expect(find.text('Caravana TJ-010'), findsNothing);
+    expect(find.text('Ficha eliminada.'), findsOneWidget);
+  });
+
   testWidgets(
-    'UDF + CRUD completo (Create con validación, Read/Search, Update y Delete confirmado)',
-    (WidgetTester tester) async {
-      tester.view.physicalSize = const Size(430, 932);
-      tester.view.devicePixelRatio = 1.0;
+    'El filtro conserva los totales y permite limpiar los criterios',
+    (tester) async {
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
-
-      final repository = _FakeAgroRepository();
-      await tester.pumpWidget(AgroSyncApp(repository: repository));
+      await tester.pumpWidget(AgroSyncApp(repository: _FakeAgroRepository()));
       await tester.pumpAndSettle();
 
-      // READ inicial
+      expect(find.byType(NavigationRail), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.byKey(const Key('animal_card_TJ-001'))).dy,
+        tester.getTopLeft(find.byKey(const Key('animal_card_TJ-002'))).dy,
+      );
+      final consulta = find.byKey(const Key('campo_busqueda_animales'));
+      await tester.enterText(consulta, '  nelore ');
+      await tester.pumpAndSettle();
+      expect(find.text('1 de 3 fichas'), findsOneWidget);
+      expect(find.text('1147.5 kg'), findsOneWidget);
       expect(find.text('Caravana TJ-001'), findsOneWidget);
-      expect(find.text('Caravana TJ-002'), findsOneWidget);
-      await tester.scrollUntilVisible(
-        find.text('Caravana TJ-003'),
-        200,
-        scrollable: find.descendant(
-          of: find.byType(ListView),
-          matching: find.byType(Scrollable),
-        ),
-      );
-      expect(find.text('Caravana TJ-003'), findsOneWidget);
 
-      // CREATE con validación de campos vacíos
-      await tester.tap(find.byKey(const Key('fab_nuevo_animal')));
+      await tester.tap(find.byKey(const Key('chip_sync_sincronizado')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('btn_guardar_animal')));
+      expect(find.text('Sin coincidencias'), findsOneWidget);
+      expect(find.text('1147.5 kg'), findsOneWidget);
+      await tester.tap(find.text('Limpiar filtros'));
       await tester.pumpAndSettle();
-      expect(find.text('La caravana es obligatoria.'), findsOneWidget);
-      expect(find.text('La raza es obligatoria.'), findsOneWidget);
-
-      await tester.enterText(find.byKey(const Key('campo_caravana')), 'TJ-010');
-      await tester.enterText(find.byKey(const Key('campo_raza')), 'Hereford');
-      await tester.enterText(find.byKey(const Key('campo_peso')), '395.0');
-      await tester.tap(find.byKey(const Key('btn_guardar_animal')));
-      await tester.pumpAndSettle();
-
-      await tester.scrollUntilVisible(
-        find.text('Caravana TJ-010'),
-        -200,
-        scrollable: find.descendant(
-          of: find.byType(ListView),
-          matching: find.byType(Scrollable),
-        ),
-      );
-      expect(find.text('Caravana TJ-010'), findsOneWidget);
-
-      // UPDATE sobre TJ-010
-      await tester.tap(find.byKey(const Key('btn_editar_TJ-010')));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byKey(const Key('campo_peso')), '420.5');
-      await tester.tap(find.byKey(const Key('btn_guardar_animal')));
-      await tester.pumpAndSettle();
-
-      expect(find.textContaining('420.5 kg'), findsOneWidget);
-
-      // Búsqueda + filtro
-      await tester.enterText(
-        find.byKey(const Key('campo_busqueda_animales')),
-        'Hereford',
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('Caravana TJ-010'), findsOneWidget);
-      expect(find.text('Caravana TJ-001'), findsNothing);
-
-      // DELETE con confirmación
-      await tester.tap(find.byKey(const Key('btn_eliminar_TJ-010')));
-      await tester.pumpAndSettle();
-      expect(find.text('Confirmar eliminación'), findsOneWidget);
-      await tester.tap(find.byKey(const Key('btn_confirmar_eliminar')));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Caravana TJ-010'), findsNothing);
+      expect(tester.widget<TextField>(consulta).controller!.text, isEmpty);
+      expect(find.text('3 de 3 fichas'), findsOneWidget);
     },
   );
+
+  testWidgets('La carga fallida permite reintentar y ver el inventario vacío', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      AgroSyncApp(
+        repository: _FakeAgroRepository(fallosDeCarga: 1, vacio: true),
+      ),
+    );
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.text('Inventario no disponible'), findsOneWidget);
+    await tester.tap(find.text('Reintentar'));
+    await tester.pumpAndSettle();
+    expect(find.text('0 de 0 fichas'), findsOneWidget);
+    expect(find.text('0.0 kg'), findsOneWidget);
+    final inventario = find
+        .descendant(
+          of: find.byType(CustomScrollView),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    await tester.scrollUntilVisible(
+      find.text('Todavía no hay bovinos').hitTestable(),
+      160,
+      scrollable: inventario,
+    );
+    expect(find.text('Todavía no hay bovinos'), findsOneWidget);
+  });
 
   testWidgets(
     'Módulo Active Recall: exige recuerdo del usuario, compara y autoevalúa (Olvidado / Fácil)',

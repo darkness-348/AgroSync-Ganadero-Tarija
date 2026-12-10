@@ -1,80 +1,163 @@
-# AgroSync Ganadero Tarija — Primera Versión Funcional (v1.0)
+<div align="center">
 
-**Universidad Privada Domingo Savio (UPDS) – Facultad de Ingenierías**  
-**Asignatura:** Aplicaciones Móviles I (`SIS-0180`)  
-**Docente:** Ing. Nelson Huanca Victoria  
-**Actividad:** Actividad 5 – BD Local + UI Declarativa + UDF + Active Recall
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:1B5E20,100:66BB6A&height=220&section=header&text=AgroSync%20Ganadero%20Tarija&fontSize=46&fontColor=ffffff&animation=fadeIn&fontAlignY=38&desc=Offline-First%20%E2%80%A2%20SQLite%20%E2%80%A2%20UDF%20%E2%80%A2%20Active%20Recall&descAlignY=58&descSize=20" width="100%"/>
 
-## Integrantes del Equipo
+<img src="https://readme-typing-svg.demolab.com?font=Fira+Code&size=22&pause=1000&color=2E7D32&center=true&vCenter=true&width=700&lines=Gesti%C3%B3n+ganadera+100%25+offline-first+%F0%9F%90%84;Arquitectura+reactiva+UDF+con+flutter_bloc+%E2%9A%99%EF%B8%8F;M%C3%B3dulo+Active+Recall+para+protocolos+SENASAG+%F0%9F%A7%A0" alt="Typing SVG" />
 
-- Douglas Jesus Jair Salinas Prudencio
-- Susann Adriana Baldiviezo Castellanos
-- Vidal Santiago Medina Quintanilla
-- Fernando Luis Arias Segovia
+[![Flutter](https://img.shields.io/badge/Flutter-3.50.1-02569B?style=for-the-badge&logo=flutter&logoColor=white)](https://flutter.dev)
+[![Dart](https://img.shields.io/badge/Dart-3.14.0-0175C2?style=for-the-badge&logo=dart&logoColor=white)](https://dart.dev)
+[![SQLite](https://img.shields.io/badge/SQLite-Offline--First-003B57?style=for-the-badge&logo=sqlite&logoColor=white)](https://sqlite.org)
+[![flutter_bloc](https://img.shields.io/badge/flutter__bloc-UDF-3366FF?style=for-the-badge&logo=bloc&logoColor=white)](https://bloclibrary.dev)
+[![Tests](https://img.shields.io/badge/Tests-100%25%20passing-brightgreen?style=for-the-badge&logo=checkmarx&logoColor=white)]()
+[![License](https://img.shields.io/badge/Licencia-Académica-lightgrey?style=for-the-badge)]()
+
+**Primera versión funcional (v1.0)** · Facultad de Ingenierías · Aplicaciones Móviles I
+
+</div>
+
+<p align="center">
+  <img src="https://images.unsplash.com/photo-1683592042069-cb631de451c2?auto=format&fit=crop&w=1400&q=80" width="100%" alt="Ganadería en pastizal" />
+  <br/>
+  <sub>Foto: <a href="https://unsplash.com/@saundelr">Leslie Saunders</a> en <a href="https://unsplash.com">Unsplash</a></sub>
+</p>
 
 ---
 
-## 1. Descripción del Problema en Tarija
+## 🎓 Universidad Privada Domingo Savio (UPDS)
 
-En la ganadería bovina extensiva del **Chaco tarijeño** (Yacuiba, Villa Montes y Caraparí) y los predios mixtos con sinergia vitivinícola del **Valle Central** (Uriondo y Valle de la Concepción), los productores, vaqueros y veterinarios dependen de cuadernos físicos y mensajería informal en zonas con señal móvil intermitente o nula.
+| | |
+| :-- | :-- |
+| 🏛️ **Facultad** | Ingenierías |
+| 📘 **Asignatura** | Aplicaciones Móviles I |
+| 👨‍🏫 **Docente** | Ing. Nelson Huanca Victoria |
+| 📝 **Actividad** | Actividad 5 — BD Local + UI Declarativa + UDF + Active Recall |
 
-**AgroSync Ganadero Tarija** resuelve este problema mediante una aplicación móvil **Flutter / Dart** con arquitectura **Offline-First**, base de datos local relacional **SQLite**, flujo unidireccional de datos (**UDF con BLoC**) y un módulo de **Active Recall** para entrenar y verificar protocolos críticos de campo (cadena de frío SENASAG, bioseguridad, trazabilidad y sinergia vitivinícola).
+### 👥 Equipo de Desarrollo
+
+<div align="center">
+
+| Integrante | 🧩 Responsabilidad técnica | 🌿 Rama |
+| :-- | :-- | :--: |
+| **Douglas Jesus Jair Salinas Prudencio** | Esquema SQLite, `SqliteAgroRepository`, CRUD offline-first | `feat/bd-crud` |
+| **Susann Adriana Baldiviezo Castellanos** | Arquitectura **UDF** (`AgroEvent` → `AgroBloc` → `AgroState`), inyección de dependencias y control de errores | `feat/udf-bloc` |
+| **Vidal Santiago Medina Quintanilla** | UI declarativa de alto contraste, validaciones y filtros | `feat/ui-declarativa` |
+| **Fernando Luis Arias Segovia** | Módulo **Active Recall**, banco de protocolos SENASAG y tests | `feat/active-recall` |
+
+</div>
 
 ---
 
-## 2. Esquema de Base de Datos Local (SQLite)
+## 📜 Tabla de Contenidos
 
-Implementado en `lib/data/sqlite_agro_repository.dart` con `PRAGMA foreign_keys = ON`, claves UUID, fechas en formato **ISO 8601** y control *offline-first* (`estadoSync`, `fechaActualizacion`), fiel al modelo definido en la Actividad 3:
+1. [🐄 El problema en Tarija](#-el-problema-en-tarija)
+2. [✨ Características principales](#-características-principales)
+3. [🧠 Arquitectura: UI Declarativa + UDF](#-arquitectura-ui-declarativa--udf)
+4. [🗄️ Esquema de la base de datos local](#️-esquema-de-la-base-de-datos-local)
+5. [🧪 Módulo Active Recall](#-módulo-active-recall)
+6. [📸 Capturas de la aplicación](#-capturas-de-la-aplicación)
+7. [🚀 Cómo clonar, probar y ejecutar](#-cómo-clonar-probar-y-ejecutar)
+8. [✅ Pruebas automatizadas](#-pruebas-automatizadas)
+9. [🗺️ Hoja de ruta](#️-hoja-de-ruta)
 
-| Tabla | Clave Primaria (PK) | Claves Foráneas (FK) | Atributos Principales | Control Offline-First |
-| :--- | :--- | :--- | :--- | :--- |
+---
+
+## 🐄 El problema en Tarija
+
+En la ganadería bovina extensiva del **Chaco tarijeño** (Yacuiba, Villa Montes y Caraparí) y los predios mixtos con sinergia vitivinícola del **Valle Central** (Uriondo y Valle de la Concepción), productores, vaqueros y veterinarios todavía dependen de **cuadernos físicos** y mensajería informal en zonas con señal móvil intermitente o nula.
+
+> 💡 **AgroSync Ganadero Tarija** resuelve esto con una app **Flutter/Dart** *Offline-First*, persistencia real en **SQLite**, un ciclo **UDF (Unidirectional Data Flow)** con `flutter_bloc`, UI declarativa de alto contraste para trabajo en campo, y un módulo de **Active Recall** para entrenar y verificar protocolos críticos (cadena de frío SENASAG, bioseguridad y trazabilidad).
+
+---
+
+## ✨ Características principales
+
+| 🧩 Módulo | 📋 Descripción |
+| :--: | :-- |
+| 🗃️ **CRUD completo offline** | Crear, leer, actualizar y eliminar fichas de ganado directamente contra SQLite, sin conexión. |
+| 🔁 **Flujo unidireccional (UDF)** | `Vista → AgroEvent → AgroBloc → AgroRepository → AgroState inmutable → UI = f(Estado)`. |
+| 🔒 **Integridad relacional** | `PRAGMA foreign_keys = ON`, claves UUID y control `estadoSync` para sincronización futura. |
+| 🎨 **UI declarativa de campo** | Alto contraste, búsqueda, filtros y confirmaciones pensadas para uso con sol directo y manos ocupadas. |
+| 🧠 **Active Recall agroindustrial** | Evocación activa, comparación "tu recuerdo" vs. protocolo oficial y autoevaluación con cola de refuerzo. |
+| 🧪 **Cobertura de pruebas** | Suites de persistencia, widgets UDF+CRUD y unitarias del `AgroBloc` (inyección de dependencias y errores). |
+
+---
+
+## 🧠 Arquitectura: UI Declarativa + UDF
+
+Toda la aplicación respeta el ciclo cerrado **Unidirectional Data Flow**, implementado por Susann en `lib/bloc/` (`AgroEvent`, `AgroState`, `AgroBloc`):
+
+```text
+┌─────────────────────────┐   despacha AgroEvent   ┌───────────────┐
+│  Vista Declarativa       │ ──────────────────────▶ │   AgroBloc    │
+│  (AnimalesScreen /       │                         │ (lib/bloc/)   │
+│   ActiveRecallScreen)    │ ◀────────────────────── │               │
+└─────────────────────────┘   nuevo AgroState        └───────┬───────┘
+          ▲ BlocBuilder reconstruye UI = f(Estado)            │ ejecuta CRUD
+          │                                                   ▼
+          │                                          ┌─────────────────┐
+          └───────────────── estado inmutable ────────│  AgroRepository │
+                                                       │  (SQLite real)  │
+                                                       └─────────────────┘
+```
+
+- 🚫 **La UI nunca llama a SQLite directamente** ni muta listas en memoria.
+- 📨 **Eventos** (`lib/bloc/agro_event.dart`): `CargarDatosInicialesEvent`, `BuscarAnimalesEvent`, `FiltrarEstadoSyncEvent`, `AgregarAnimalEvent`, `EditarAnimalEvent`, `EliminarAnimalEvent`, `SimularSincronizacionEvent`, eventos de Active Recall, etc.
+- 🧊 **Estado inmutable** (`lib/bloc/agro_state.dart`): `AgroState` + `ActiveRecallState` con `Equatable`, reconstruido con `copyWith` en cada transición.
+- 💉 **Inyección de dependencias**: `AgroBloc(repository: ...)` recibe el contrato `AgroRepository` desde `main.dart`, lo que permite inyectar un doble de prueba (`_FakeAgroRepository`) en los tests sin tocar SQLite real.
+- 🛡️ **Control de errores**: cada *handler* del `AgroBloc` envuelve el acceso al repositorio en `try/catch` y emite un `AgroState` con `mensajeError` legible, sin romper el flujo ni dejar la UI en un estado inconsistente.
+
+---
+
+## 🗄️ Esquema de la base de datos local
+
+Implementado en `lib/data/sqlite_agro_repository.dart` con `PRAGMA foreign_keys = ON`, claves UUID, fechas **ISO 8601** y control *offline-first* (`estadoSync`, `fechaActualizacion`):
+
+| Tabla | 🔑 PK | 🔗 FK | Atributos principales | Control offline-first |
+| :-- | :-- | :-- | :-- | :-- |
 | `Usuario` | `idUsuario` | — | `nombreCompleto`, `rol`, `telefono` | `estadoSync`, `fechaActualizacion` |
 | `Predio` | `idPredio` | `idUsuarioFK → Usuario` | `nombre`, `ubicacion`, `tipoActividad` | `estadoSync`, `fechaActualizacion` |
 | `Hato` | `idHato` | `idPredioFK → Predio` | `nombre`, `capacidadMaxima` | `estadoSync`, `fechaActualizacion` |
 | `Animal` | `idAnimal` | `idHatoFK → Hato` | `numeroCaravana (UNIQUE)`, `raza`, `sexo`, `fechaNacimiento`, `pesoActualKg`, `estado` | `estadoSync`, `fechaActualizacion` |
-| `EventoSanitario` | `idEvento` | `idAnimalFK → Animal`, `idUsuarioFK → Usuario` | `tipoEvento`, `productoAplicado`, `dosis`, `validadoVeterinario`, `fechaEvento`, `proximoRecordatorio` | `estadoSync`, `fechaActualizacion` |
+| `EventoSanitario` | `idEvento` | `idAnimalFK → Animal`, `idUsuarioFK → Usuario` | `tipoEvento`, `productoAplicado`, `dosis`, `validadoVeterinario`, `fechaEvento` | `estadoSync`, `fechaActualizacion` |
 
-> **Compatibilidad multiplataforma:** En Android, iOS, Desktop y `flutter test` opera sobre **SQLite real** (`sqflite` / `sqflite_common_ffi` en `agrosync_ganadero_tarija.db`). En navegador Web usa `WebAgroRepository` (`localStorage`) bajo la misma interfaz `AgroRepository` para conservar los datos tras recargar o cerrar la pestaña.
-
----
-
-## 3. Arquitectura Reactiva: UI Declarativa + UDF (`flutter_bloc`)
-
-Toda la aplicación respeta el ciclo cerrado unidireccional (**Unidirectional Data Flow**):
-
-```text
-Vista Declarativa (AnimalesScreen / ActiveRecallScreen)
-        │  Despacha un evento inmutable (AgroEvent)
-        ▼
-   AgroBloc (lib/bloc/agro_bloc.dart)
-        │  Ejecuta CRUD en AgroRepository (SQLite)
-        ▼
-  Emite nuevo AgroState inmutable (Única Fuente de Verdad)
-        │  BlocBuilder reconstruye UI = f(AgroState)
-        ▼
-Vista Declarativa actualizada sin mutaciones Ad Hoc
-```
-
-- **La UI nunca llama directamente a SQLite** ni modifica listas en memoria.
-- **Eventos (`lib/bloc/agro_event.dart`):** `CargarDatosInicialesEvent`, `BuscarAnimalesEvent`, `FiltrarEstadoSyncEvent`, `AgregarAnimalEvent`, `EditarAnimalEvent`, `EliminarAnimalEvent`, `SimularSincronizacionEvent`, `ActualizarRespuestaRecallEvent`, `RevelarProtocoloRecallEvent`, `EvaluarProtocoloRecallEvent`, `ReiniciarActiveRecallEvent`.
-- **Estado inmutable (`lib/bloc/agro_state.dart`):** `AgroState` + `ActiveRecallState` usando `Equatable`.
+> 🌐 **Compatibilidad multiplataforma:** en Android, iOS y Desktop opera sobre **SQLite real** (`sqflite` / `sqflite_common_ffi`). En navegador Web usa `WebAgroRepository` (`localStorage`) bajo la misma interfaz `AgroRepository`, conservando los datos tras recargar la pestaña.
 
 ---
 
-## 4. Módulo Active Recall (Protocolos de Campo y SENASAG)
+## 🧪 Módulo Active Recall
 
-Ubicado en `lib/screens/active_recall_screen.dart` y alimentado por `lib/data/banco_protocolos_ganaderos.dart`:
+Ubicado en `lib/screens/active_recall_screen.dart` y alimentado por `lib/data/banco_protocolos_ganaderos.dart`, con 6 protocolos críticos de campo y normativa SENASAG:
 
-1. **Estado oculto:** Muestra la pregunta sobre normas críticas ganaderas (cadena de frío 2 °C–8 °C, bioseguridad ante vesículas, trazabilidad RF-02, sinergia estiércol/orujo RF-09, descargo ético IA RNF-10) ocultando la norma oficial.
-2. **Evocación activa:** El operario debe escribir su recuerdo en el campo de texto para habilitar **"Comparar con protocolo oficial"**.
-3. **Comparación y autoevaluación:** Muestra **"Tu recuerdo"** frente al **"Protocolo oficial (Referencia)"** y permite autoevaluarse:
-   - **Olvidado:** se reencola cerca del inicio (`min(2, cola.length)`) con insignia *Refuerzo activo*.
-   - **Bien:** se reencola al final de la sesión.
-   - **Fácil:** marca el protocolo como dominado.
+1. 🙈 **Estado oculto:** se muestra la pregunta sobre la norma crítica (ej. cadena de frío 2 °C–8 °C) ocultando la respuesta oficial.
+2. ✍️ **Evocación activa:** el operario debe escribir su recuerdo para habilitar **"Comparar con protocolo oficial"**.
+3. ⚖️ **Comparación y autoevaluación:** se muestra **"Tu recuerdo"** junto al **"Protocolo oficial (referencia)"** y el usuario se autoevalúa:
+   - ❌ **Olvidado** → se reencola cerca del inicio con refuerzo activo.
+   - 🟡 **Bien** → se reencola al final de la sesión.
+   - ✅ **Fácil** → se marca como dominado.
 
 ---
 
-## 5. Cómo Clonar, Probar y Ejecutar
+## 📸 Capturas de la aplicación
+
+<div align="center">
+
+| ➕ Crear (Create) | 📋 Listar y leer (Read) |
+| :--: | :--: |
+| <img src="docs/screenshots/crear_animal.png" width="420"/> | <img src="docs/screenshots/listado_read.png" width="420"/> |
+
+| ✏️ Editar (Update) | 🗑️ Eliminar con confirmación (Delete) |
+| :--: | :--: |
+| <img src="docs/screenshots/editar_animal.png" width="420"/> | <img src="docs/screenshots/eliminar_confirmacion.png" width="420"/> |
+
+| 🙈 Active Recall oculto | 🔍 Active Recall — comparación |
+| :--: | :--: |
+| <img src="docs/screenshots/active_recall_oculto.png" width="420"/> | <img src="docs/screenshots/active_recall_comparacion.png" width="420"/> |
+
+</div>
+
+---
+
+## 🚀 Cómo clonar, probar y ejecutar
 
 ```bash
 git clone https://github.com/darkness-348/AgroSync-Ganadero-Tarija.git
@@ -86,6 +169,38 @@ flutter run
 ```
 
 Para ejecutar en navegador local (Edge / Chrome):
+
 ```bash
 flutter run -d web-server --web-port 8080 --web-hostname localhost
 ```
+
+---
+
+## ✅ Pruebas automatizadas
+
+| ID | Suite | Escenario verificado | Resultado |
+| :--: | :-- | :-- | :--: |
+| CP-01 | `test/sqlite_crud_test.dart` | Create/Read con búsqueda, **cierre y reapertura física del `.db`**, Update y Delete | ✅ Aprobado |
+| CP-02 | `test/widget_test.dart` (Test 1) | Flujo completo UDF + CRUD en interfaz, validaciones y confirmaciones | ✅ Aprobado |
+| CP-03 | `test/widget_test.dart` (Test 2) | Flujo completo de Active Recall: oculto → comparación → autoevaluación | ✅ Aprobado |
+| CP-04 | `test/agro_bloc_test.dart` | `AgroBloc`: ciclo UDF inmutable, **inyección de dependencias** con repositorio simulado y **control de errores** ante fallos del repositorio | ✅ Aprobado |
+
+---
+
+## 🗺️ Hoja de ruta
+
+- [ ] 🔄 Sincronización HTTP real con backend remoto
+- [ ] 🤖 Clasificación con IA / TFLite sobre fotos del ganado
+- [ ] 📄 Reportes en PDF para auditoría SENASAG
+- [x] 🧠 Módulo Active Recall de protocolos de campo
+- [x] 🧩 Arquitectura UDF inmutable con `flutter_bloc`
+- [x] 🗄️ Persistencia local real en SQLite
+
+---
+
+<div align="center">
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:66BB6A,100:1B5E20&height=120&section=footer" width="100%"/>
+
+Hecho con 💚 por el equipo de **AgroSync Ganadero Tarija** — UPDS 2026
+
+</div>

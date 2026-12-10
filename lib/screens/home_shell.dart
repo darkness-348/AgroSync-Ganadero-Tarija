@@ -20,6 +20,8 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   Widget build(BuildContext context) {
+    final escritorio = MediaQuery.sizeOf(context).width >= 1000;
+    final esquema = Theme.of(context).colorScheme;
     return BlocListener<AgroBloc, AgroState>(
       listenWhen: (anterior, actual) =>
           (actual.mensajeError != null &&
@@ -35,8 +37,24 @@ class _HomeShellState extends State<HomeShell> {
           ..hideCurrentSnackBar()
           ..showSnackBar(
             SnackBar(
-              content: Text(mensaje),
-              backgroundColor: esError ? const Color(0xFFB91C1C) : null,
+              content: Row(
+                children: [
+                  Icon(
+                    esError ? Icons.error_outline : Icons.check_circle_outline,
+                    color: esError ? esquema.onError : esquema.onPrimary,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      mensaje,
+                      style: TextStyle(
+                        color: esError ? esquema.onError : esquema.onPrimary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              backgroundColor: esError ? esquema.error : esquema.primary,
               behavior: SnackBarBehavior.floating,
             ),
           );
@@ -44,58 +62,83 @@ class _HomeShellState extends State<HomeShell> {
       },
       child: Scaffold(
         appBar: AppBar(
-          title: const Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'AgroSync Ganadero Tarija',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-              ),
-              Text(
-                'Offline-First • SQLite + UDF + Active Recall',
-                style: TextStyle(fontSize: 12),
-              ),
-            ],
+          title: const Text(
+            'AgroSync Ganadero Tarija',
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
           ),
           actions: [
             if (_indiceTab == 0)
-              IconButton(
-                key: const Key('btn_simular_sync'),
-                tooltip: 'Sincronizar registros PENDIENTE',
-                onPressed: () => context
-                    .read<AgroBloc>()
-                    .add(const SimularSincronizacionEvent()),
-                icon: const Icon(Icons.cloud_sync_outlined),
+              BlocBuilder<AgroBloc, AgroState>(
+                builder: (context, state) => IconButton(
+                  key: const Key('btn_simular_sync'),
+                  tooltip: 'Simular sincronización',
+                  onPressed:
+                      state.cargando ||
+                          state.operacionEnCurso ||
+                          state.errorCarga != null
+                      ? null
+                      : () => context.read<AgroBloc>().add(
+                          const SimularSincronizacionEvent(),
+                        ),
+                  icon: const Icon(Icons.cloud_sync_outlined),
+                ),
               ),
           ],
         ),
         body: SafeArea(
-          child: IndexedStack(
-            index: _indiceTab,
-            children: const [
-              AnimalesScreen(),
-              ActiveRecallScreen(),
+          child: Row(
+            children: [
+              if (escritorio) ...[
+                NavigationRail(
+                  selectedIndex: _indiceTab,
+                  labelType: NavigationRailLabelType.all,
+                  onDestinationSelected: (indice) =>
+                      setState(() => _indiceTab = indice),
+                  destinations: const [
+                    NavigationRailDestination(
+                      icon: Icon(Icons.agriculture_outlined),
+                      selectedIcon: Icon(Icons.agriculture_rounded),
+                      label: Text('Hato'),
+                    ),
+                    NavigationRailDestination(
+                      icon: Icon(Icons.psychology_alt_outlined),
+                      selectedIcon: Icon(Icons.psychology_alt_rounded),
+                      label: Text('Active Recall'),
+                    ),
+                  ],
+                ),
+                const VerticalDivider(width: 1),
+              ],
+              Expanded(
+                child: IndexedStack(
+                  index: _indiceTab,
+                  children: const [AnimalesScreen(), ActiveRecallScreen()],
+                ),
+              ),
             ],
           ),
         ),
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: _indiceTab,
-          onDestinationSelected: (indice) => setState(() => _indiceTab = indice),
-          destinations: const [
-            NavigationDestination(
-              key: Key('tab_hato_crud'),
-              icon: Icon(Icons.agriculture_outlined),
-              selectedIcon: Icon(Icons.agriculture_rounded),
-              label: 'Hato (CRUD)',
-            ),
-            NavigationDestination(
-              key: Key('tab_active_recall'),
-              icon: Icon(Icons.psychology_alt_outlined),
-              selectedIcon: Icon(Icons.psychology_alt_rounded),
-              label: 'Active Recall',
-            ),
-          ],
-        ),
+        bottomNavigationBar: escritorio
+            ? null
+            : NavigationBar(
+                selectedIndex: _indiceTab,
+                onDestinationSelected: (indice) =>
+                    setState(() => _indiceTab = indice),
+                destinations: const [
+                  NavigationDestination(
+                    key: Key('tab_hato_crud'),
+                    icon: Icon(Icons.agriculture_outlined),
+                    selectedIcon: Icon(Icons.agriculture_rounded),
+                    label: 'Hato',
+                  ),
+                  NavigationDestination(
+                    key: Key('tab_active_recall'),
+                    icon: Icon(Icons.psychology_alt_outlined),
+                    selectedIcon: Icon(Icons.psychology_alt_rounded),
+                    label: 'Active Recall',
+                  ),
+                ],
+              ),
       ),
     );
   }

@@ -12,8 +12,8 @@ class AgroBloc extends Bloc<AgroEvent, AgroState> {
   AgroBloc({
     required this.repository,
     List<ProtocoloRecall> protocolos = bancoProtocolosGanaderos,
-  })  : _protocolos = protocolos,
-        super(AgroState.inicial(protocolos)) {
+  }) : _protocolos = protocolos,
+       super(AgroState.inicial(protocolos)) {
     on<CargarDatosInicialesEvent>(_onCargarDatosIniciales);
     on<BuscarAnimalesEvent>(_onBuscarAnimales);
     on<FiltrarEstadoSyncEvent>(_onFiltrarEstadoSync);
@@ -35,15 +35,12 @@ class AgroBloc extends Bloc<AgroEvent, AgroState> {
     CargarDatosInicialesEvent event,
     Emitter<AgroState> emit,
   ) async {
-    emit(state.copyWith(cargando: true, mensajeError: null));
+    emit(state.copyWith(cargando: true, errorCarga: null));
     try {
       await repository.inicializar();
       final predios = await repository.obtenerPredios();
       final hatos = await repository.obtenerHatos();
-      final animales = await repository.obtenerAnimales(
-        consulta: state.consultaBusqueda,
-        estadoSync: state.filtroEstadoSync,
-      );
+      final animales = await repository.obtenerAnimales();
 
       emit(
         state.copyWith(
@@ -54,168 +51,99 @@ class AgroBloc extends Bloc<AgroEvent, AgroState> {
           mensajeError: null,
         ),
       );
-    } catch (error) {
+    } catch (_) {
       emit(
         state.copyWith(
           cargando: false,
-          mensajeError: 'Error al cargar la base de datos local: $error',
+          errorCarga:
+              'No se pudo cargar el inventario local. Intenta nuevamente.',
         ),
       );
     }
   }
 
-  Future<void> _onBuscarAnimales(
-    BuscarAnimalesEvent event,
-    Emitter<AgroState> emit,
-  ) async {
-    try {
-      final animales = await repository.obtenerAnimales(
-        consulta: event.consulta,
-        estadoSync: state.filtroEstadoSync,
-      );
-      emit(
-        state.copyWith(
-          consultaBusqueda: event.consulta,
-          animales: List.unmodifiable(animales),
-          mensajeError: null,
-        ),
-      );
-    } catch (error) {
-      emit(state.copyWith(mensajeError: 'Error al buscar animales: $error'));
-    }
+  void _onBuscarAnimales(BuscarAnimalesEvent event, Emitter<AgroState> emit) {
+    emit(state.copyWith(consultaBusqueda: event.consulta));
   }
 
-  Future<void> _onFiltrarEstadoSync(
+  void _onFiltrarEstadoSync(
     FiltrarEstadoSyncEvent event,
     Emitter<AgroState> emit,
-  ) async {
-    try {
-      final animales = await repository.obtenerAnimales(
-        consulta: state.consultaBusqueda,
-        estadoSync: event.estadoSync,
-      );
-      emit(
-        state.copyWith(
-          filtroEstadoSync: event.estadoSync,
-          animales: List.unmodifiable(animales),
-          mensajeError: null,
-        ),
-      );
-    } catch (error) {
-      emit(state.copyWith(mensajeError: 'Error al filtrar registros: $error'));
-    }
+  ) {
+    emit(state.copyWith(filtroEstadoSync: event.estadoSync));
   }
 
   Future<void> _onAgregarAnimal(
     AgregarAnimalEvent event,
     Emitter<AgroState> emit,
-  ) async {
-    try {
-      await repository.crearAnimal(event.animal);
-      final animales = await repository.obtenerAnimales(
-        consulta: state.consultaBusqueda,
-        estadoSync: state.filtroEstadoSync,
-      );
-      emit(
-        state.copyWith(
-          animales: List.unmodifiable(animales),
-          mensajeError: null,
-          mensajeExito:
-              'Caravana "${event.animal.numeroCaravana}" registrada en BD local (PENDIENTE).',
-        ),
-      );
-    } catch (error) {
-      emit(
-        state.copyWith(
-          mensajeError:
-              'No se pudo registrar el animal (verifica que la caravana no esté repetida): $error',
-          mensajeExito: null,
-        ),
-      );
-    }
-  }
+  ) => _ejecutarOperacion(emit, () async {
+    await repository.crearAnimal(event.animal);
+    return 'Caravana "${event.animal.numeroCaravana}" registrada.';
+  }, 'No se pudo registrar la ficha. Verifica que la caravana sea única.');
 
   Future<void> _onEditarAnimal(
     EditarAnimalEvent event,
     Emitter<AgroState> emit,
-  ) async {
-    try {
-      await repository.actualizarAnimal(event.animal);
-      final animales = await repository.obtenerAnimales(
-        consulta: state.consultaBusqueda,
-        estadoSync: state.filtroEstadoSync,
-      );
-      emit(
-        state.copyWith(
-          animales: List.unmodifiable(animales),
-          mensajeError: null,
-          mensajeExito:
-              'Ficha "${event.animal.numeroCaravana}" actualizada en BD local.',
-        ),
-      );
-    } catch (error) {
-      emit(
-        state.copyWith(
-          mensajeError: 'No se pudo actualizar el registro: $error',
-          mensajeExito: null,
-        ),
-      );
-    }
-  }
+  ) => _ejecutarOperacion(emit, () async {
+    await repository.actualizarAnimal(event.animal);
+    return 'Ficha "${event.animal.numeroCaravana}" actualizada.';
+  }, 'No se pudo actualizar la ficha. Verifica que la caravana sea única.');
 
   Future<void> _onEliminarAnimal(
     EliminarAnimalEvent event,
     Emitter<AgroState> emit,
-  ) async {
-    try {
-      await repository.eliminarAnimal(event.idAnimal);
-      final animales = await repository.obtenerAnimales(
-        consulta: state.consultaBusqueda,
-        estadoSync: state.filtroEstadoSync,
-      );
-      emit(
-        state.copyWith(
-          animales: List.unmodifiable(animales),
-          mensajeError: null,
-          mensajeExito: 'Registro eliminado correctamente de la BD local.',
-        ),
-      );
-    } catch (error) {
-      emit(
-        state.copyWith(
-          mensajeError: 'No se pudo eliminar el registro: $error',
-          mensajeExito: null,
-        ),
-      );
-    }
-  }
+  ) => _ejecutarOperacion(emit, () async {
+    await repository.eliminarAnimal(event.idAnimal);
+    return 'Ficha eliminada.';
+  }, 'No se pudo eliminar la ficha. Intenta nuevamente.');
 
   Future<void> _onSimularSincronizacion(
     SimularSincronizacionEvent event,
     Emitter<AgroState> emit,
+  ) => _ejecutarOperacion(emit, () async {
+    final cantidad = await repository.sincronizarPendientes();
+    return cantidad == 0
+        ? 'No hay fichas pendientes.'
+        : 'Simulación completada. Fichas actualizadas: $cantidad.';
+  }, 'No se pudo completar la simulación de sincronización.');
+
+  Future<void> _ejecutarOperacion(
+    Emitter<AgroState> emit,
+    Future<String> Function() operar,
+    String mensajeError,
   ) async {
+    if (state.cargando || state.operacionEnCurso || state.errorCarga != null) {
+      return;
+    }
+    emit(
+      state.copyWith(
+        operacionEnCurso: true,
+        mensajeError: null,
+        mensajeExito: null,
+      ),
+    );
     try {
-      final actualizados = await repository.sincronizarPendientes();
-      final animales = await repository.obtenerAnimales(
-        consulta: state.consultaBusqueda,
-        estadoSync: state.filtroEstadoSync,
-      );
-      emit(
-        state.copyWith(
-          animales: List.unmodifiable(animales),
-          mensajeError: null,
-          mensajeExito: actualizados > 0
-              ? '$actualizados registro(s) sincronizado(s) correctamente.'
-              : 'No hay registros pendientes por sincronizar.',
-        ),
-      );
-    } catch (error) {
-      emit(
-        state.copyWith(
-          mensajeError: 'Error durante la sincronización: $error',
-          mensajeExito: null,
-        ),
-      );
+      final mensaje = await operar();
+      try {
+        final animales = await repository.obtenerAnimales();
+        emit(
+          state.copyWith(
+            animales: List.unmodifiable(animales),
+            operacionEnCurso: false,
+            mensajeExito: mensaje,
+          ),
+        );
+      } catch (_) {
+        emit(
+          state.copyWith(
+            operacionEnCurso: false,
+            errorCarga:
+                '$mensaje Vuelve a cargar para ver el inventario actualizado.',
+          ),
+        );
+      }
+    } catch (_) {
+      emit(state.copyWith(operacionEnCurso: false, mensajeError: mensajeError));
     }
   }
 
@@ -234,11 +162,7 @@ class AgroBloc extends Bloc<AgroEvent, AgroState> {
     RevelarProtocoloRecallEvent event,
     Emitter<AgroState> emit,
   ) {
-    emit(
-      state.copyWith(
-        activeRecall: state.activeRecall.revelar(),
-      ),
-    );
+    emit(state.copyWith(activeRecall: state.activeRecall.revelar()));
   }
 
   void _onEvaluarProtocoloRecall(
@@ -256,22 +180,10 @@ class AgroBloc extends Bloc<AgroEvent, AgroState> {
     ReiniciarActiveRecallEvent event,
     Emitter<AgroState> emit,
   ) {
-    emit(
-      state.copyWith(
-        activeRecall: ActiveRecallState.inicial(_protocolos),
-      ),
-    );
+    emit(state.copyWith(activeRecall: ActiveRecallState.inicial(_protocolos)));
   }
 
-  void _onLimpiarMensaje(
-    LimpiarMensajeEvent event,
-    Emitter<AgroState> emit,
-  ) {
-    emit(
-      state.copyWith(
-        mensajeError: null,
-        mensajeExito: null,
-      ),
-    );
+  void _onLimpiarMensaje(LimpiarMensajeEvent event, Emitter<AgroState> emit) {
+    emit(state.copyWith(mensajeError: null, mensajeExito: null));
   }
 }

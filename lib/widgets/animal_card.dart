@@ -18,8 +18,8 @@ class AnimalCard extends StatelessWidget {
   final Animal animal;
   final Hato? hato;
   final Predio? predio;
-  final VoidCallback onEditar;
-  final VoidCallback onEliminar;
+  final VoidCallback? onEditar;
+  final VoidCallback? onEliminar;
 
   @override
   Widget build(BuildContext context) {
@@ -27,9 +27,8 @@ class AnimalCard extends StatelessWidget {
     final esquema = tema.colorScheme;
     final esPendiente = animal.estadoSync == 'PENDIENTE';
 
-    return Card(
+    return Card.outlined(
       key: Key('animal_card_${animal.numeroCaravana}'),
-      elevation: 1.5,
       margin: const EdgeInsets.only(bottom: 12),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
@@ -45,7 +44,7 @@ class AnimalCard extends StatelessWidget {
                 CircleAvatar(
                   backgroundColor: esquema.primaryContainer,
                   foregroundColor: esquema.onPrimaryContainer,
-                  child: const Icon(Icons.pets_rounded, size: 20),
+                  child: const Icon(Icons.sell_outlined, size: 20),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -59,7 +58,7 @@ class AnimalCard extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        '${animal.raza} • ${animal.sexo} • ${animal.pesoActualKg.toStringAsFixed(1)} kg',
+                        '${animal.raza} · ${animal.sexo}',
                         style: tema.textTheme.bodyMedium?.copyWith(
                           color: esquema.onSurfaceVariant,
                           fontWeight: FontWeight.w500,
@@ -68,32 +67,42 @@ class AnimalCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
+              ],
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                _EtiquetaDato(
+                  icono: Icons.scale_outlined,
+                  texto: '${animal.pesoActualKg.toStringAsFixed(1)} kg',
+                ),
+                Chip(
+                  avatar: Icon(
+                    esPendiente ? Icons.schedule : Icons.cloud_done_outlined,
+                    size: 16,
                     color: esPendiente
-                        ? const Color(0xFFFEF3C7)
-                        : const Color(0xFFDCFCE7),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: esPendiente
-                          ? const Color(0xFFF59E0B)
-                          : const Color(0xFF22C55E),
-                    ),
+                        ? const Color(0xFF713F12)
+                        : esquema.onPrimaryContainer,
                   ),
-                  child: Text(
-                    animal.estadoSync,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: esPendiente
-                          ? const Color(0xFF92400E)
-                          : const Color(0xFF166534),
-                    ),
+                  label: Text(
+                    animal.estadoSync == 'SINCRONIZADO'
+                        ? 'Sincronizado'
+                        : esPendiente
+                        ? 'Pendiente'
+                        : animal.estadoSync,
                   ),
+                  labelStyle: TextStyle(
+                    color: esPendiente
+                        ? const Color(0xFF713F12)
+                        : esquema.onPrimaryContainer,
+                    fontWeight: FontWeight.w700,
+                  ),
+                  backgroundColor: esPendiente
+                      ? const Color(0xFFFFE7A3)
+                      : esquema.primaryContainer,
                 ),
               ],
             ),
@@ -118,8 +127,9 @@ class AnimalCard extends StatelessWidget {
               ],
             ),
             const Divider(height: 20),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
+            Wrap(
+              alignment: WrapAlignment.end,
+              spacing: 4,
               children: [
                 TextButton.icon(
                   key: Key('btn_editar_${animal.numeroCaravana}'),
@@ -127,7 +137,6 @@ class AnimalCard extends StatelessWidget {
                   icon: const Icon(Icons.edit_outlined, size: 18),
                   label: const Text('Editar'),
                 ),
-                const SizedBox(width: 4),
                 TextButton.icon(
                   key: Key('btn_eliminar_${animal.numeroCaravana}'),
                   onPressed: onEliminar,
@@ -147,10 +156,7 @@ class AnimalCard extends StatelessWidget {
 }
 
 class _EtiquetaDato extends StatelessWidget {
-  const _EtiquetaDato({
-    required this.icono,
-    required this.texto,
-  });
+  const _EtiquetaDato({required this.icono, required this.texto});
 
   final IconData icono;
   final String texto;

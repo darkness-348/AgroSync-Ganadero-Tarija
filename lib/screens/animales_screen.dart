@@ -10,20 +10,41 @@ import '../widgets/animal_form_dialog.dart';
 
 /// Pantalla CRUD del Hato construida con UI Declarativa (UI = f(AgroState)) y UDF estricto.
 /// Nunca toca la BD directamente: solo despacha eventos hacia AgroBloc.
-class AnimalesScreen extends StatelessWidget {
+class AnimalesScreen extends StatefulWidget {
   const AnimalesScreen({super.key});
+
+  @override
+  State<AnimalesScreen> createState() => _AnimalesScreenState();
+}
+
+class _AnimalesScreenState extends State<AnimalesScreen> {
+  late final _busqueda = TextEditingController(
+    text: context.read<AgroBloc>().state.consultaBusqueda,
+  );
+
+  @override
+  void dispose() {
+    _busqueda.dispose();
+    super.dispose();
+  }
+
+  void _limpiarBusqueda() {
+    _busqueda.clear();
+    context.read<AgroBloc>().add(const BuscarAnimalesEvent(''));
+  }
 
   Future<void> _abrirFormulario(
     BuildContext context,
     AgroState state, {
     Animal? existente,
   }) async {
-    if (state.hatos.isEmpty) return;
+    if (state.hatos.isEmpty || state.operacionEnCurso) return;
 
     final resultado = await showDialog<Animal>(
       context: context,
       builder: (_) => AnimalFormDialog(
         hatos: state.hatos,
+        animales: state.animales,
         animalExistente: existente,
       ),
     );
@@ -46,7 +67,7 @@ class AnimalesScreen extends StatelessWidget {
       builder: (dialogContext) => AlertDialog(
         title: const Text('Confirmar eliminación'),
         content: Text(
-          '¿Seguro que deseas eliminar la ficha de la caravana "${animal.numeroCaravana}" (${animal.raza}) de la base de datos local?',
+          '¿Seguro que deseas eliminar la ficha de la caravana "${animal.numeroCaravana}" (${animal.raza}) del inventario local?',
         ),
         actions: [
           TextButton(
@@ -74,128 +95,324 @@ class AnimalesScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocBuilder<AgroBloc, AgroState>(
       builder: (context, state) {
-        return Stack(
-          children: [
-            Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 720),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 84),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _ResumenKpiHato(state: state),
-                      const SizedBox(height: 12),
-                      TextField(
-                        key: const Key('campo_busqueda_animales'),
-                        decoration: const InputDecoration(
-                          hintText: 'Buscar por caravana o raza (ej. TJ-001, Nelore)',
-                          prefixIcon: Icon(Icons.search_rounded),
-                          border: OutlineInputBorder(),
-                          isDense: true,
-                        ),
-                        onChanged: (valor) {
-                          context
-                              .read<AgroBloc>()
-                              .add(BuscarAnimalesEvent(valor));
-                        },
-                      ),
-                      const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 8,
-                        children: [
-                          ChoiceChip(
-                            key: const Key('chip_sync_todos'),
-                            label: const Text('Todos'),
-                            selected: state.filtroEstadoSync == null,
-                            onSelected: (_) => context
-                                .read<AgroBloc>()
-                                .add(const FiltrarEstadoSyncEvent(null)),
-                          ),
-                          ChoiceChip(
-                            key: const Key('chip_sync_pendiente'),
-                            label: const Text('PENDIENTE'),
-                            selected: state.filtroEstadoSync == 'PENDIENTE',
-                            onSelected: (_) => context
-                                .read<AgroBloc>()
-                                .add(const FiltrarEstadoSyncEvent('PENDIENTE')),
-                          ),
-                          ChoiceChip(
-                            key: const Key('chip_sync_sincronizado'),
-                            label: const Text('SINCRONIZADO'),
-                            selected: state.filtroEstadoSync == 'SINCRONIZADO',
-                            onSelected: (_) => context.read<AgroBloc>().add(
-                                  const FiltrarEstadoSyncEvent('SINCRONIZADO'),
+        final bloc = context.read<AgroBloc>();
+        final esquema = Theme.of(context).colorScheme;
+        final tema = Theme.of(context).textTheme;
+        final visibles = state.animalesVisibles;
+        final cargado = !state.cargando && state.errorCarga == null;
+        final conFiltros =
+            state.consultaBusqueda.trim().isNotEmpty ||
+            state.filtroEstadoSync != null;
+
+        return Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1240),
+            child: LayoutBuilder(
+              builder: (context, espacio) {
+                final ancho = espacio.maxWidth >= 760;
+                final margen = ancho ? 28.0 : 16.0;
+                return CustomScrollView(
+                  slivers: [
+                    SliverPadding(
+                      padding: EdgeInsets.fromLTRB(margen, margen, margen, 12),
+                      sliver: SliverToBoxAdapter(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Container(
+                              padding: EdgeInsets.all(ancho ? 26 : 18),
+                              decoration: BoxDecoration(
+                                color: esquema.primary,
+                                borderRadius: BorderRadius.circular(22),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Icon(
+                                    Icons.agriculture_rounded,
+                                    color: esquema.onPrimary,
+                                    size: 32,
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    'Inventario bovino',
+                                    style: tema.headlineMedium?.copyWith(
+                                      fontWeight: FontWeight.w800,
+                                      color: esquema.onPrimary,
+                                    ),
+                                  ),
+                                  if (cargado) ...[
+                                    const SizedBox(height: 16),
+                                    _Indicadores(state: state),
+                                  ],
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                            if (cargado) ...[
+                              Wrap(
+                                alignment: WrapAlignment.spaceBetween,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                spacing: 12,
+                                runSpacing: 8,
+                                children: [
+                                  Text(
+                                    'Fichas del ganado',
+                                    style: tema.titleLarge?.copyWith(
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  FilledButton.icon(
+                                    key: const Key('fab_nuevo_animal'),
+                                    onPressed:
+                                        state.hatos.isEmpty ||
+                                            state.operacionEnCurso
+                                        ? null
+                                        : () =>
+                                              _abrirFormulario(context, state),
+                                    icon: const Icon(Icons.add),
+                                    label: const Text('Nuevo animal'),
+                                  ),
+                                ],
+                              ),
+                              if (state.hatos.isEmpty)
+                                const Padding(
+                                  padding: EdgeInsets.symmetric(vertical: 8),
+                                  child: Text(
+                                    'Se requiere un hato para registrar bovinos.',
+                                  ),
                                 ),
-                          ),
-                        ],
+                              const SizedBox(height: 10),
+                              TextField(
+                                key: const Key('campo_busqueda_animales'),
+                                controller: _busqueda,
+                                decoration: InputDecoration(
+                                  labelText: 'Buscar por caravana o raza',
+                                  prefixIcon: const Icon(Icons.search),
+                                  suffixIcon: state.consultaBusqueda.isEmpty
+                                      ? null
+                                      : IconButton(
+                                          tooltip: 'Borrar búsqueda',
+                                          onPressed: _limpiarBusqueda,
+                                          icon: const Icon(Icons.close),
+                                        ),
+                                ),
+                                onChanged: (valor) =>
+                                    bloc.add(BuscarAnimalesEvent(valor)),
+                              ),
+                              const SizedBox(height: 8),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 4,
+                                children: [
+                                  for (final (clave, etiqueta, filtro)
+                                      in const [
+                                        ('todos', 'Todos', null),
+                                        (
+                                          'pendiente',
+                                          'Pendientes',
+                                          'PENDIENTE',
+                                        ),
+                                        (
+                                          'sincronizado',
+                                          'Sincronizados',
+                                          'SINCRONIZADO',
+                                        ),
+                                      ])
+                                    ChoiceChip(
+                                      key: Key('chip_sync_$clave'),
+                                      label: Text(etiqueta),
+                                      selected:
+                                          state.filtroEstadoSync == filtro,
+                                      onSelected: (_) => bloc.add(
+                                        FiltrarEstadoSyncEvent(filtro),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                '${visibles.length} de ${state.animales.length} fichas',
+                              ),
+                              if (state.operacionEnCurso) ...[
+                                const SizedBox(height: 8),
+                                const LinearProgressIndicator(
+                                  semanticsLabel: 'Actualizando inventario',
+                                ),
+                              ],
+                            ],
+                          ],
+                        ),
                       ),
-                      const SizedBox(height: 12),
-                      Expanded(
-                        child: state.cargando
-                            ? const Center(child: CircularProgressIndicator())
-                            : state.animales.isEmpty
-                                ? Center(
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(
-                                          Icons.inventory_2_outlined,
-                                          size: 48,
-                                          color: Theme.of(context)
-                                              .colorScheme
-                                              .onSurfaceVariant,
-                                        ),
-                                        const SizedBox(height: 8),
-                                        const Text(
-                                          'No se encontraron animales con los criterios actuales.',
-                                          textAlign: TextAlign.center,
-                                        ),
-                                      ],
+                    ),
+                    if (!cargado || visibles.isEmpty)
+                      SliverPadding(
+                        padding: EdgeInsets.symmetric(horizontal: margen),
+                        sliver: SliverToBoxAdapter(
+                          child: AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 180),
+                            child: state.cargando
+                                ? const _PanelEstado(
+                                    key: ValueKey('carga'),
+                                    titulo: 'Cargando inventario',
+                                    simbolo: CircularProgressIndicator(
+                                      semanticsLabel: 'Cargando inventario',
                                     ),
                                   )
-                                : ListView.builder(
-                                    itemCount: state.animales.length,
-                                    itemBuilder: (context, index) {
-                                      final animal = state.animales[index];
-                                      final hato =
-                                          state.hatoPorId(animal.idHatoFK);
-                                      final predio = hato != null
-                                          ? state.predioPorId(hato.idPredioFK)
-                                          : null;
-
-                                      return AnimalCard(
-                                        animal: animal,
-                                        hato: hato,
-                                        predio: predio,
-                                        onEditar: () => _abrirFormulario(
-                                          context,
-                                          state,
-                                          existente: animal,
-                                        ),
-                                        onEliminar: () => _confirmarEliminacion(
-                                          context,
-                                          animal,
-                                        ),
-                                      );
-                                    },
+                                : state.errorCarga != null
+                                ? _PanelEstado(
+                                    key: const ValueKey('error'),
+                                    titulo: 'Inventario no disponible',
+                                    mensaje: state.errorCarga,
+                                    simbolo: Icon(
+                                      Icons.error_outline,
+                                      size: 32,
+                                      color: esquema.error,
+                                    ),
+                                    accion: OutlinedButton.icon(
+                                      onPressed: () => bloc.add(
+                                        const CargarDatosInicialesEvent(),
+                                      ),
+                                      icon: const Icon(Icons.refresh),
+                                      label: const Text('Reintentar'),
+                                    ),
+                                  )
+                                : _PanelEstado(
+                                    key: ValueKey(conFiltros),
+                                    titulo: conFiltros
+                                        ? 'Sin coincidencias'
+                                        : 'Todavía no hay bovinos',
+                                    mensaje: conFiltros
+                                        ? 'Prueba otra caravana, raza o estado de sincronización.'
+                                        : 'Registra una ficha para comenzar el inventario.',
+                                    simbolo: const Icon(
+                                      Icons.inventory_2_outlined,
+                                      size: 32,
+                                    ),
+                                    accion: conFiltros
+                                        ? OutlinedButton(
+                                            onPressed: () {
+                                              _limpiarBusqueda();
+                                              bloc.add(
+                                                const FiltrarEstadoSyncEvent(
+                                                  null,
+                                                ),
+                                              );
+                                            },
+                                            child: const Text(
+                                              'Limpiar filtros',
+                                            ),
+                                          )
+                                        : null,
                                   ),
+                          ),
+                        ),
+                      )
+                    else
+                      SliverPadding(
+                        padding: EdgeInsets.fromLTRB(margen, 0, margen, margen),
+                        sliver: SliverList.builder(
+                          itemCount: ancho
+                              ? (visibles.length + 1) ~/ 2
+                              : visibles.length,
+                          itemBuilder: (context, fila) {
+                            final indice = ancho ? fila * 2 : fila;
+                            Widget ficha(Animal animal) {
+                              final hato = state.hatoPorId(animal.idHatoFK);
+                              return AnimalCard(
+                                key: ValueKey(animal.idAnimal),
+                                animal: animal,
+                                hato: hato,
+                                predio: hato == null
+                                    ? null
+                                    : state.predioPorId(hato.idPredioFK),
+                                onEditar:
+                                    state.operacionEnCurso ||
+                                        state.hatos.isEmpty
+                                    ? null
+                                    : () => _abrirFormulario(
+                                        context,
+                                        state,
+                                        existente: animal,
+                                      ),
+                                onEliminar: state.operacionEnCurso
+                                    ? null
+                                    : () => _confirmarEliminacion(
+                                        context,
+                                        animal,
+                                      ),
+                              );
+                            }
+
+                            if (!ancho) return ficha(visibles[indice]);
+                            return Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(child: ficha(visibles[indice])),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: indice + 1 < visibles.length
+                                      ? ficha(visibles[indice + 1])
+                                      : const SizedBox.shrink(),
+                                ),
+                              ],
+                            );
+                          },
+                        ),
                       ),
-                    ],
-                  ),
+                  ],
+                );
+              },
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _Indicadores extends StatelessWidget {
+  const _Indicadores({required this.state});
+
+  final AgroState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final tarjetas = [
+      (Icons.tag, 'Bovinos registrados', '${state.animales.length}'),
+      (
+        Icons.scale_outlined,
+        'Peso total registrado',
+        '${state.pesoTotalKg.toStringAsFixed(1)} kg',
+      ),
+      (Icons.cloud_upload_outlined, 'Pendientes', '${state.totalPendientes}'),
+      (
+        Icons.cloud_done_outlined,
+        'Sincronizados',
+        '${state.totalSincronizados}',
+      ),
+    ];
+    return LayoutBuilder(
+      builder: (context, espacio) {
+        final columnas = espacio.maxWidth >= 720
+            ? 4
+            : espacio.maxWidth >= 240
+            ? 2
+            : 1;
+        final ancho = (espacio.maxWidth - 8 * (columnas - 1)) / columnas;
+        return Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final (icono, etiqueta, valor) in tarjetas)
+              SizedBox(
+                width: ancho,
+                child: _Indicador(
+                  icono: icono,
+                  etiqueta: etiqueta,
+                  valor: valor,
                 ),
               ),
-            ),
-            Positioned(
-              right: 16,
-              bottom: 16,
-              child: FloatingActionButton.extended(
-                key: const Key('fab_nuevo_animal'),
-                onPressed: () => _abrirFormulario(context, state),
-                icon: const Icon(Icons.add_rounded),
-                label: const Text('Nuevo animal'),
-              ),
-            ),
           ],
         );
       },
@@ -203,78 +420,81 @@ class AnimalesScreen extends StatelessWidget {
   }
 }
 
-class _ResumenKpiHato extends StatelessWidget {
-  const _ResumenKpiHato({required this.state});
+class _Indicador extends StatelessWidget {
+  const _Indicador({
+    required this.icono,
+    required this.etiqueta,
+    required this.valor,
+  });
 
-  final AgroState state;
+  final IconData icono;
+  final String etiqueta;
+  final String valor;
 
   @override
   Widget build(BuildContext context) {
-    final esquema = Theme.of(context).colorScheme;
-    return Row(
-      children: [
-        Expanded(
-          child: _KpiBox(
-            etiqueta: 'Cabezas',
-            valor: '${state.animales.length}',
-            color: esquema.primary,
-          ),
+    final tema = Theme.of(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: tema.colorScheme.surface,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icono, size: 18, color: tema.colorScheme.primary),
+            Text(
+              valor,
+              style: tema.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            Text(etiqueta, style: tema.textTheme.bodySmall),
+          ],
         ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: _KpiBox(
-            etiqueta: 'Pendientes',
-            valor: '${state.totalPendientes}',
-            color: const Color(0xFFB45309),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: _KpiBox(
-            etiqueta: 'Peso total',
-            valor: '${state.pesoTotalKg.toStringAsFixed(0)} kg',
-            color: const Color(0xFF15803D),
-          ),
-        ),
-      ],
+      ),
     );
   }
 }
 
-class _KpiBox extends StatelessWidget {
-  const _KpiBox({
-    required this.etiqueta,
-    required this.valor,
-    required this.color,
+class _PanelEstado extends StatelessWidget {
+  const _PanelEstado({
+    super.key,
+    required this.titulo,
+    required this.simbolo,
+    this.mensaje,
+    this.accion,
   });
 
-  final String etiqueta;
-  final String valor;
-  final Color color;
+  final String titulo;
+  final Widget simbolo;
+  final String? mensaje;
+  final Widget? accion;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.09),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: color.withValues(alpha: 0.25)),
-      ),
-      child: Column(
-        children: [
-          Text(
-            valor,
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w800,
-                  color: color,
-                ),
-          ),
-          Text(
-            etiqueta,
-            style: Theme.of(context).textTheme.labelSmall,
-          ),
-        ],
+    return Card.outlined(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          children: [
+            simbolo,
+            const SizedBox(height: 12),
+            Text(
+              titulo,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            if (mensaje != null) ...[
+              const SizedBox(height: 6),
+              Text(mensaje!, textAlign: TextAlign.center),
+            ],
+            if (accion != null) ...[const SizedBox(height: 12), accion!],
+          ],
+        ),
       ),
     );
   }

@@ -82,35 +82,62 @@ En la ganadería bovina extensiva del **Chaco tarijeño** (Yacuiba, Villa Montes
 
 ---
 
-## 🧠 Arquitectura: UI Declarativa + UDF
+## 🧠 Arquitectura Limpia (Clean Architecture) + UI Declarativa + UDF
 
-Toda la aplicación respeta el ciclo cerrado **Unidirectional Data Flow**, implementado por Susann en `lib/bloc/` (`AgroEvent`, `AgroState`, `AgroBloc`):
+El proyecto sigue **Clean Architecture** separada en 4 capas con inversión de dependencias estricta (`Presentation` → `Domain` ← `Data`, ensambladas en `Core/DI`), combinada con el ciclo cerrado **UDF (Unidirectional Data Flow)** mediante `flutter_bloc`:
 
 ```text
-┌─────────────────────────┐   despacha AgroEvent   ┌───────────────┐
-│  Vista Declarativa       │ ──────────────────────▶ │   AgroBloc    │
-│  (AnimalesScreen /       │                         │ (lib/bloc/)   │
-│   ActiveRecallScreen)    │ ◀────────────────────── │               │
-└─────────────────────────┘   nuevo AgroState        └───────┬───────┘
-          ▲ BlocBuilder reconstruye UI = f(Estado)            │ ejecuta CRUD
-          │                                                   ▼
-          │                                          ┌─────────────────┐
-          └───────────────── estado inmutable ────────│  AgroRepository │
-                                                       │  (SQLite real)  │
-                                                       └─────────────────┘
+lib/
+├── core/
+│   ├── di/injection_container.dart          # Composition Root (DataSource -> Repo -> UseCases -> BLoC)
+│   ├── errors/agro_failure.dart             # Fallos tipados de dominio
+│   └── theme/app_theme.dart                 # Tema Material 3 de alto contraste para campo (RNF-01)
+├── domain/                                  # 100% Dart puro (cero dependencias de Flutter o SQLite)
+│   ├── entities/                            # Predio, Hato, Animal, ProtocoloRecall
+│   ├── repositories/agro_repository.dart    # Contrato abstracto (DIP)
+│   └── usecases/                            # CargarInventario, ObtenerAnimales, Crear/Actualizar/EliminarAnimal, SincronizarPendientes
+├── data/                                    # Implementación de persistencia local offline-first
+│   ├── datasources/                         # AgroLocalDataSource, SqliteLocalDataSource, WebLocalDataSource
+│   ├── models/                              # PredioModel, HatoModel, AnimalModel (toMap / fromMap)
+│   └── repositories/agro_repository_impl.dart
+└── presentation/                            # UI Declarativa (UI = f(AgroState)) + UDF
+    ├── bloc/                                # AgroEvent, AgroState, ActiveRecallState, AgroBloc
+    ├── screens/                             # HomeShell, AnimalesScreen, ActiveRecallScreen
+    └── widgets/                             # AnimalCard, AnimalFormDialog
 ```
 
-- 🚫 **La UI nunca llama a SQLite directamente** ni muta listas en memoria.
-- 📨 **Eventos** (`lib/bloc/agro_event.dart`): `CargarDatosInicialesEvent`, `BuscarAnimalesEvent`, `FiltrarEstadoSyncEvent`, `AgregarAnimalEvent`, `EditarAnimalEvent`, `EliminarAnimalEvent`, `SimularSincronizacionEvent`, eventos de Active Recall, etc.
-- 🧊 **Estado inmutable** (`lib/bloc/agro_state.dart`): `AgroState` + `ActiveRecallState` con `Equatable`, reconstruido con `copyWith` en cada transición.
-- 💉 **Inyección de dependencias**: `AgroBloc(repository: ...)` recibe el contrato `AgroRepository` desde `main.dart`, lo que permite inyectar un doble de prueba (`_FakeAgroRepository`) en los tests sin tocar SQLite real.
-- 🛡️ **Control de errores**: cada *handler* del `AgroBloc` envuelve el acceso al repositorio en `try/catch` y emite un `AgroState` con `mensajeError` legible, sin romper el flujo ni dejar la UI en un estado inconsistente.
+```text
+┌───────────────────────────┐   despacha AgroEvent   ┌─────────────────────┐
+│  Presentation (Screens)   │ ─────────────────────▶ │      AgroBloc       │
+│  AnimalesScreen /         │                        │ (presentation/bloc) │
+│  ActiveRecallScreen       │ ◀───────────────────── │                     │
+└───────────────────────────┘   nuevo AgroState      └──────────┬──────────┘
+          ▲ BlocBuilder reconstruye UI = f(Estado)              │ invoca
+          │                                                     ▼
+          │                                          ┌─────────────────────┐
+          │                                          │  Domain (UseCases)  │
+          │                                          │  + AgroRepository   │
+          │                                          └──────────┬──────────┘
+          │                                                     │ implementa (DIP)
+          │                                                     ▼
+          └────────────── entidades inmutables ──────┌─────────────────────┐
+                                                     │  Data (RepoImpl +   │
+                                                     │  SQLite / Web DS)   │
+                                                     └─────────────────────┘
+```
+
+- 🚫 **La UI nunca llama a SQLite ni a DataSources directamente** ni muta listas en memoria.
+- 🏛️ **Dominio independiente (`lib/domain/`)**: entidades puras, contratos de repositorio y 6 Casos de Uso sin importar Flutter ni paquetes de base de datos.
+- 📨 **Eventos** (`lib/presentation/bloc/agro_event.dart`): `CargarDatosInicialesEvent`, `BuscarAnimalesEvent`, `FiltrarEstadoSyncEvent`, `AgregarAnimalEvent`, `EditarAnimalEvent`, `EliminarAnimalEvent`, `SimularSincronizacionEvent`, eventos de Active Recall, etc.
+- 🧊 **Estado inmutable** (`lib/presentation/bloc/agro_state.dart`): `AgroState` + `ActiveRecallState` con `Equatable`, reconstruido con `copyWith` en cada transición.
+- 💉 **Inyección de dependencias** (`lib/core/di/injection_container.dart`): ensambla `AgroLocalDataSource` → `AgroRepositoryImpl` → `UseCases` → `AgroBloc`, permitiendo inyectar un repositorio simulado en tests sin tocar SQLite.
+- 🛡️ **Control de errores**: cada caso de uso valida invariantes de dominio (`AgroFailure`) y cada *handler* del `AgroBloc` envuelve la ejecución en `try/catch` emitiendo estados limpios (`errorCarga` / `mensajeError`).
 
 ---
 
 ## 🗄️ Esquema de la base de datos local
 
-Implementado en `lib/data/sqlite_agro_repository.dart` con `PRAGMA foreign_keys = ON`, claves UUID, fechas **ISO 8601** y control *offline-first* (`estadoSync`, `fechaActualizacion`):
+Implementado en `lib/data/datasources/sqlite_local_datasource.dart` con `PRAGMA foreign_keys = ON`, claves UUID, fechas **ISO 8601** y control *offline-first* (`estadoSync`, `fechaActualizacion`):
 
 | Tabla | 🔑 PK | 🔗 FK | Atributos principales | Control offline-first |
 | :-- | :-- | :-- | :-- | :-- |
@@ -120,13 +147,13 @@ Implementado en `lib/data/sqlite_agro_repository.dart` con `PRAGMA foreign_keys 
 | `Animal` | `idAnimal` | `idHatoFK → Hato` | `numeroCaravana (UNIQUE)`, `raza`, `sexo`, `fechaNacimiento`, `pesoActualKg`, `estado` | `estadoSync`, `fechaActualizacion` |
 | `EventoSanitario` | `idEvento` | `idAnimalFK → Animal`, `idUsuarioFK → Usuario` | `tipoEvento`, `productoAplicado`, `dosis`, `validadoVeterinario`, `fechaEvento` | `estadoSync`, `fechaActualizacion` |
 
-> 🌐 **Compatibilidad multiplataforma:** en Android, iOS y Desktop opera sobre **SQLite real** (`sqflite` / `sqflite_common_ffi`). En navegador Web usa `WebAgroRepository` (`localStorage`) bajo la misma interfaz `AgroRepository`, conservando los datos tras recargar la pestaña.
+> 🌐 **Compatibilidad multiplataforma:** en Android, iOS y Desktop opera sobre **SQLite real** (`SqliteLocalDataSource` vía `sqflite` / `sqflite_common_ffi`). En navegador Web usa `WebLocalDataSource` (`localStorage`) bajo el mismo contrato `AgroLocalDataSource` y `AgroRepositoryImpl`, conservando los datos tras recargar la pestaña.
 
 ---
 
 ## 🧪 Módulo Active Recall
 
-Ubicado en `lib/screens/active_recall_screen.dart` y alimentado por `lib/data/banco_protocolos_ganaderos.dart`, con 6 protocolos críticos de campo y normativa SENASAG:
+Ubicado en `lib/presentation/screens/active_recall_screen.dart` y alimentado por `lib/data/datasources/banco_protocolos_ganaderos.dart`, con 6 protocolos críticos de campo y normativa SENASAG:
 
 1. 🙈 **Estado oculto:** se muestra la pregunta sobre la norma crítica (ej. cadena de frío 2 °C–8 °C) ocultando la respuesta oficial.
 2. ✍️ **Evocación activa:** el operario debe escribir su recuerdo para habilitar **"Comparar con protocolo oficial"**.

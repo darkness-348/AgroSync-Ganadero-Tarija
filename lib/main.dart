@@ -1,15 +1,18 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'bloc/agro_bloc.dart';
-import 'bloc/agro_event.dart';
-import 'data/agro_repository.dart';
-import 'data/repository_factory.dart';
-import 'screens/home_shell.dart';
+import 'core/di/injection_container.dart';
+import 'core/theme/app_theme.dart';
+import 'domain/repositories/agro_repository.dart';
+import 'presentation/bloc/agro_bloc.dart';
+import 'presentation/bloc/agro_event.dart';
+import 'presentation/screens/home_shell.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(AgroSyncApp(repository: crearAgroRepositoryPorDefecto()));
+  runApp(
+    AgroSyncApp(repository: InjectionContainer.crearRepositoryPorDefecto()),
+  );
 }
 
 class AgroSyncApp extends StatelessWidget {
@@ -19,37 +22,13 @@ class AgroSyncApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final esquema = ColorScheme.fromSeed(
-      seedColor: const Color(0xFF245238),
-      contrastLevel: 0.5,
-      brightness: Brightness.light,
-    );
-
     return BlocProvider<AgroBloc>(
-      create: (_) =>
-          AgroBloc(repository: repository)
-            ..add(const CargarDatosInicialesEvent()),
+      create: (_) => InjectionContainer.crearAgroBloc(repository: repository)
+        ..add(const CargarDatosInicialesEvent()),
       child: MaterialApp(
         title: 'AgroSync Ganadero Tarija',
         debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-          useMaterial3: true,
-          colorScheme: esquema,
-          scaffoldBackgroundColor: const Color(0xFFF3F5EF),
-          inputDecorationTheme: InputDecorationTheme(
-            filled: true,
-            fillColor: esquema.surface,
-            border: const OutlineInputBorder(
-              borderRadius: BorderRadius.all(Radius.circular(12)),
-            ),
-            errorMaxLines: 3,
-          ),
-          appBarTheme: AppBarTheme(
-            backgroundColor: esquema.primary,
-            foregroundColor: esquema.onPrimary,
-            elevation: 0,
-          ),
-        ),
+        theme: AppTheme.claro(),
         home: const HomeShell(),
       ),
     );

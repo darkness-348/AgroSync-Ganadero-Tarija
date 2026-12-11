@@ -1,7 +1,8 @@
 import 'dart:io';
 
-import 'package:agrosync_ganadero_tarija/data/sqlite_agro_repository.dart';
-import 'package:agrosync_ganadero_tarija/models/animal.dart';
+import 'package:agrosync_ganadero_tarija/data/datasources/sqlite_local_datasource.dart';
+import 'package:agrosync_ganadero_tarija/data/repositories/agro_repository_impl.dart';
+import 'package:agrosync_ganadero_tarija/domain/entities/animal.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
@@ -23,7 +24,9 @@ void main() {
   test(
     'SQLite CRUD completo + persistencia comprobada tras cerrar y reabrir la BD',
     () async {
-      final repo1 = SqliteAgroRepository(rutaPersonalizadaDb: dbPath);
+      final repo1 = AgroRepositoryImpl(
+        localDataSource: SqliteLocalDataSource(rutaPersonalizadaDb: dbPath),
+      );
       await repo1.inicializar();
 
       final iniciales = await repo1.obtenerAnimales();
@@ -54,7 +57,9 @@ void main() {
       await repo1.cerrar();
 
       // Reabrir BD desde cero y confirmar supervivencia del registro
-      final repo2 = SqliteAgroRepository(rutaPersonalizadaDb: dbPath);
+      final repo2 = AgroRepositoryImpl(
+        localDataSource: SqliteLocalDataSource(rutaPersonalizadaDb: dbPath),
+      );
       await repo2.inicializar();
 
       final recuperados = await repo2.obtenerAnimales(consulta: 'TJ-099');

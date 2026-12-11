@@ -1,20 +1,20 @@
-import 'package:agrosync_ganadero_tarija/bloc/agro_bloc.dart';
-import 'package:agrosync_ganadero_tarija/bloc/agro_event.dart';
-import 'package:agrosync_ganadero_tarija/bloc/agro_state.dart';
-import 'package:agrosync_ganadero_tarija/data/agro_repository.dart';
-import 'package:agrosync_ganadero_tarija/models/animal.dart';
-import 'package:agrosync_ganadero_tarija/models/hato.dart';
-import 'package:agrosync_ganadero_tarija/models/predio.dart';
-import 'package:agrosync_ganadero_tarija/models/protocolo_recall.dart';
+import 'package:agrosync_ganadero_tarija/core/di/injection_container.dart';
+import 'package:agrosync_ganadero_tarija/core/errors/agro_failure.dart';
+import 'package:agrosync_ganadero_tarija/domain/entities/animal.dart';
+import 'package:agrosync_ganadero_tarija/domain/entities/hato.dart';
+import 'package:agrosync_ganadero_tarija/domain/entities/predio.dart';
+import 'package:agrosync_ganadero_tarija/domain/entities/protocolo_recall.dart';
+import 'package:agrosync_ganadero_tarija/domain/repositories/agro_repository.dart';
+import 'package:agrosync_ganadero_tarija/domain/usecases/crear_animal_usecase.dart';
+import 'package:agrosync_ganadero_tarija/presentation/bloc/agro_event.dart';
+import 'package:agrosync_ganadero_tarija/presentation/bloc/agro_state.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Doble de prueba en memoria: permite inyectar un [AgroRepository] distinto
-/// en cada caso de prueba (Inyección de Dependencias) y simular fallos
-/// controlados de la capa de persistencia (Control de Errores).
+/// Doble de prueba en memoria para el contrato de dominio [AgroRepository].
+/// Verifica Inyección de Dependencias, Casos de Uso y control de errores UDF.
 class _FakeAgroRepository implements AgroRepository {
   _FakeAgroRepository({this.fallarEn = const {}});
 
-  /// Nombres de operación que deben lanzar una excepción al ejecutarse.
   final Set<String> fallarEn;
 
   final List<Animal> _animales = [
@@ -111,11 +111,34 @@ class _FakeAgroRepository implements AgroRepository {
 }
 
 void main() {
-  group('AgroBloc - ciclo UDF e inyección de dependencias', () {
+  group('Clean Architecture - UseCases de Dominio', () {
     test(
-      'el estado inicial es inmutable y no depende todavía del repositorio',
+      'CrearAnimalUseCase rechaza peso <= 0 con AgroFailure antes de tocar el repositorio',
       () {
-        final bloc = AgroBloc(repository: _FakeAgroRepository());
+        final useCase = CrearAnimalUseCase(_FakeAgroRepository());
+        final invalido = Animal(
+          idAnimal: 'ani-bad',
+          idHatoFK: 'hato-norte-01',
+          numeroCaravana: 'tj-777',
+          raza: 'Nelore',
+          sexo: 'Macho',
+          fechaNacimiento: DateTime(2025, 1, 1),
+          pesoActualKg: 0,
+          fechaActualizacion: DateTime(2026, 12, 1),
+        );
+
+        expect(() => useCase(invalido), throwsA(isA<AgroFailure>()));
+      },
+    );
+  });
+
+  group('AgroBloc - ciclo UDF, inyección de dependencias y control de errores', () {
+    test(
+      'el estado inicial es inmutable y comienza en modo cargando',
+      () {
+        final bloc = InjectionContainer.crearAgroBloc(
+          repository: _FakeAgroRepository(),
+        );
         addTearDown(bloc.close);
 
         expect(bloc.state.cargando, isTrue);
@@ -127,7 +150,9 @@ void main() {
     test(
       'CargarDatosInicialesEvent transiciona a un nuevo AgroState inmutable con los datos del repositorio inyectado',
       () async {
-        final bloc = AgroBloc(repository: _FakeAgroRepository());
+        final bloc = InjectionContainer.crearAgroBloc(
+          repository: _FakeAgroRepository(),
+        );
         addTearDown(bloc.close);
 
         final estados = <AgroState>[];
@@ -140,15 +165,14 @@ void main() {
         expect(estados.last.cargando, isFalse);
         expect(estados.last.animales, hasLength(1));
         expect(estados.last.animales.first.numeroCaravana, 'TJ-001');
-        // AgroState es inmutable: cada evento produce una instancia nueva.
         expect(identical(bloc.state, AgroState.inicial()), isFalse);
       },
     );
 
     test(
-      'un repositorio inyectado que falla en obtenerAnimales se traduce en mensajeError, sin romper el BLoC',
+      'un repositorio inyectado que falla en obtenerAnimales se traduce en errorCarga, sin romper el BLoC',
       () async {
-        final bloc = AgroBloc(
+        final bloc = InjectionContainer.crearAgroBloc(
           repository: _FakeAgroRepository(fallarEn: {'obtenerAnimales'}),
         );
         addTearDown(bloc.close);
@@ -161,15 +185,20 @@ void main() {
         await suscripcion.cancel();
 
         expect(estados.last.cargando, isFalse);
-        expect(estados.last.mensajeError, contains('Error al cargar'));
+        expect(estados.last.errorCarga, contains('No se pudo cargar'));
       },
     );
 
     test(
       'AgregarAnimalEvent agrega al repositorio inyectado y emite mensajeExito',
       () async {
-        final bloc = AgroBloc(repository: _FakeAgroRepository());
+        final bloc = InjectionContainer.crearAgroBloc(
+          repository: _FakeAgroRepository(),
+        );
         addTearDown(bloc.close);
+
+        bloc.add(const CargarDatosInicialesEvent());
+        await Future<void>.delayed(Duration.zero);
 
         final estados = <AgroState>[];
         final suscripcion = bloc.stream.listen(estados.add);
@@ -177,7 +206,7 @@ void main() {
         final nuevo = Animal(
           idAnimal: 'ani-010',
           idHatoFK: 'hato-norte-01',
-          numeroCaravana: 'TJ-010',
+          numeroCaravana: 'tj-010',
           raza: 'Hereford',
           sexo: 'Macho',
           fechaNacimiento: DateTime(2025, 1, 1),
@@ -198,12 +227,15 @@ void main() {
     );
 
     test(
-      'un repositorio inyectado que falla en crearAnimal emite mensajeError y conserva el estado previo de animales',
+      'un repositorio inyectado que falla en crearAnimal emite mensajeError y conserva el estado previo',
       () async {
-        final bloc = AgroBloc(
+        final bloc = InjectionContainer.crearAgroBloc(
           repository: _FakeAgroRepository(fallarEn: {'crearAnimal'}),
         );
         addTearDown(bloc.close);
+
+        bloc.add(const CargarDatosInicialesEvent());
+        await Future<void>.delayed(Duration.zero);
 
         final estados = <AgroState>[];
         final suscripcion = bloc.stream.listen(estados.add);
@@ -233,7 +265,9 @@ void main() {
     test(
       'LimpiarMensajeEvent limpia mensajeError y mensajeExito sin alterar el resto del estado',
       () {
-        final bloc = AgroBloc(repository: _FakeAgroRepository());
+        final bloc = InjectionContainer.crearAgroBloc(
+          repository: _FakeAgroRepository(),
+        );
         addTearDown(bloc.close);
 
         bloc.add(const LimpiarMensajeEvent());
@@ -246,7 +280,9 @@ void main() {
     test(
       'el subestado ActiveRecall evoluciona de forma inmutable ante EvaluarProtocoloRecallEvent',
       () async {
-        final bloc = AgroBloc(repository: _FakeAgroRepository());
+        final bloc = InjectionContainer.crearAgroBloc(
+          repository: _FakeAgroRepository(),
+        );
         addTearDown(bloc.close);
 
         final estadoInicialRecall = bloc.state.activeRecall;
@@ -257,7 +293,6 @@ void main() {
         await Future<void>.delayed(Duration.zero);
 
         expect(bloc.state.activeRecall.idsDominadas, hasLength(1));
-        // El subestado anterior permanece intacto (inmutabilidad UDF).
         expect(estadoInicialRecall.idsDominadas, isEmpty);
       },
     );

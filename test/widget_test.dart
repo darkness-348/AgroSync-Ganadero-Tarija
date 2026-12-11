@@ -1,20 +1,27 @@
-import 'package:agrosync_ganadero_tarija/data/agro_repository.dart';
+import 'package:agrosync_ganadero_tarija/data/datasources/datos_semilla_agrosync.dart';
+import 'package:agrosync_ganadero_tarija/domain/entities/animal.dart';
+import 'package:agrosync_ganadero_tarija/domain/entities/hato.dart';
+import 'package:agrosync_ganadero_tarija/domain/entities/predio.dart';
+import 'package:agrosync_ganadero_tarija/domain/repositories/agro_repository.dart';
 import 'package:agrosync_ganadero_tarija/main.dart';
-import 'package:agrosync_ganadero_tarija/models/animal.dart';
-import 'package:agrosync_ganadero_tarija/models/hato.dart';
-import 'package:agrosync_ganadero_tarija/models/predio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Doble de prueba en memoria que implementa AgroRepository para pruebas de UI/UDF
-/// deterministas dentro de FakeAsync (la persistencia real en SQLite se valida en sqlite_crud_test.dart).
+/// Doble de prueba en memoria que implementa el contrato de dominio [AgroRepository]
+/// para pruebas de UI/UDF deterministas dentro de FakeAsync.
 class _FakeAgroRepository implements AgroRepository {
   _FakeAgroRepository({this.fallosDeCarga = 0, bool vacio = false})
-    : _animales = vacio ? [] : DatosSemillaAgroSync.animalesIniciales();
+    : _animales = vacio
+          ? []
+          : List<Animal>.from(DatosSemillaAgroSync.animalesIniciales());
 
   int fallosDeCarga;
-  final List<Predio> _predios = DatosSemillaAgroSync.prediosIniciales();
-  final List<Hato> _hatos = DatosSemillaAgroSync.hatosIniciales();
+  final List<Predio> _predios = List<Predio>.from(
+    DatosSemillaAgroSync.prediosIniciales(),
+  );
+  final List<Hato> _hatos = List<Hato>.from(
+    DatosSemillaAgroSync.hatosIniciales(),
+  );
   final List<Animal> _animales;
 
   @override

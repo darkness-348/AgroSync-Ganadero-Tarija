@@ -30,7 +30,7 @@
 | 🏛️ **Facultad** | Ingenierías |
 | 📘 **Asignatura** | Aplicaciones Móviles I |
 | 👨‍🏫 **Docente** | Ing. Nelson Huanca Victoria |
-| 📝 **Actividad** | Actividad 5 — BD Local + UI Declarativa + UDF + Active Recall |
+| 📝 **Actividad** | Actividades 5 y 6 — Clean Architecture + BD Local + UDF + Active Recall + Concurrencia (Isolates / Streams / Control de Errores) |
 
 ### 👥 Equipo de Desarrollo
 
@@ -78,7 +78,8 @@ En la ganadería bovina extensiva del **Chaco tarijeño** (Yacuiba, Villa Montes
 | 🔒 **Integridad relacional** | `PRAGMA foreign_keys = ON`, claves UUID y control `estadoSync` para sincronización futura. |
 | 🎨 **UI declarativa de campo** | Alto contraste, búsqueda, filtros y confirmaciones pensadas para uso con sol directo y manos ocupadas. |
 | 🧠 **Active Recall agroindustrial** | Evocación activa, comparación "tu recuerdo" vs. protocolo oficial y autoevaluación con cola de refuerzo. |
-| 🧪 **Cobertura de pruebas** | Suites de persistencia, widgets UDF+CRUD y unitarias del `AgroBloc` (inyección de dependencias y errores). |
+| 🧪 **Cobertura de pruebas** | **17 pruebas automatizadas**: persistencia SQLite batch + reinicio, widgets UDF+CRUD, Active Recall, `Isolate.run`, `Stream` reactivo y 3 controles de error. |
+| ⚡ **Concurrencia y Resiliencia** | Procesamiento masivo de 4.000 registros en `Isolate.run`/`compute`, inserción batch SQLite con `Stream` reactivo y controles de `TimeoutException`/`SocketException`, datos corruptos y `mounted`/`dispose`. |
 
 ---
 
@@ -203,14 +204,27 @@ flutter run -d web-server --web-port 8080 --web-hostname localhost
 
 ---
 
-## ✅ Pruebas automatizadas
+## ✅ Pruebas automatizadas (17/17 aprobadas)
 
 | ID | Suite | Escenario verificado | Resultado |
 | :--: | :-- | :-- | :--: |
 | CP-01 | `test/sqlite_crud_test.dart` | Create/Read con búsqueda, **cierre y reapertura física del `.db`**, Update y Delete | ✅ Aprobado |
-| CP-02 | `test/widget_test.dart` (Test 1) | Flujo completo UDF + CRUD en interfaz, validaciones y confirmaciones | ✅ Aprobado |
-| CP-03 | `test/widget_test.dart` (Test 2) | Flujo completo de Active Recall: oculto → comparación → autoevaluación | ✅ Aprobado |
-| CP-04 | `test/agro_bloc_test.dart` | `AgroBloc`: ciclo UDF inmutable, **inyección de dependencias** con repositorio simulado y **control de errores** ante fallos del repositorio | ✅ Aprobado |
+| CP-02 | `test/widget_test.dart` | Flujo completo UDF + CRUD, validaciones, filtros, recuperación de error y Active Recall (4 tests) | ✅ Aprobado |
+| CP-03 | `test/agro_bloc_test.dart` | `AgroBloc` + UseCases: ciclo UDF inmutable, DI y control de errores (8 tests) | ✅ Aprobado |
+| CP-04 | `test/concurrencia_errores_test.dart` | **Actividad 6:** `Isolate.run` (4.000 registros + aislamiento de corruptos), SQLite `batch` + `Stream` reactivo, `TimeoutException`/`SocketException` + Reintentar, y salida a mitad de carga sin `setState after dispose` (4 tests) | ✅ Aprobado |
+
+---
+
+## ⚡ Concurrencia, Isolates y Control de Errores (Actividad 6)
+
+Implementado en la rama `feat/flutter-concurrencia-errores` e integrado en `main`:
+
+- **Procesamiento CPU en Isolate paralelo (`lib/data/services/procesador_lote_isolate.dart` + `lib/core/concurrency/isolate_runner*.dart`):** valida 4.000 registros ganaderos en `Isolate.run()` (nativo) / `compute()` (web) sin congelar el `Main Isolate` (60 FPS).
+- **Flujo reactivo continuo (`Stream<List<Animal>>` + `StreamBuilder`):** `SqliteLocalDataSource` y `LoteMasivoStreamService` emiten snapshots inmutables mediante `StreamController.broadcast()` mientras insertan bloques atómicos con `txn.batch()`.
+- **3 Controles de Errores (`lib/presentation/screens/concurrencia_errores_screen.dart`):**
+  1. **Red / `TimeoutException` / `SocketException`:** interruptor simulador + `.timeout(3 s)` + banner de recuperación con botón **Reintentar**.
+  2. **Aislamiento de datos corruptos:** inyecta registros inválidos (peso `<= 0`, caravana o raza vacía), los descarta reportando motivos exactos y completa el resto del lote.
+  3. **Ciclo de vida (`mounted` / `dispose` / `close`):** `PruebaCicloVidaScreen` cancela suscripciones en `dispose()` y valida `if (!mounted) return;` tras cada `await` sin fugas ni `setState after dispose`.
 
 ---
 

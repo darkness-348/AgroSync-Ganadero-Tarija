@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:agrosync_ganadero_tarija/core/di/injection_container.dart';
 import 'package:agrosync_ganadero_tarija/core/errors/agro_failure.dart';
 import 'package:agrosync_ganadero_tarija/domain/entities/animal.dart';
@@ -106,8 +108,25 @@ class _FakeAgroRepository implements AgroRepository {
     return contador;
   }
 
+  final _streamController = StreamController<List<Animal>>.broadcast();
+
   @override
-  Future<void> cerrar() async {}
+  Stream<List<Animal>> observarAnimales() => _streamController.stream;
+
+  @override
+  Future<int> crearAnimalesEnLote(List<Animal> animales) async {
+    _lanzarSiCorresponde('crearAnimalesEnLote');
+    for (final a in animales) {
+      _animales.insert(0, a.copyWith(estadoSync: 'PENDIENTE'));
+    }
+    _streamController.add(List<Animal>.unmodifiable(_animales));
+    return animales.length;
+  }
+
+  @override
+  Future<void> cerrar() async {
+    await _streamController.close();
+  }
 }
 
 void main() {

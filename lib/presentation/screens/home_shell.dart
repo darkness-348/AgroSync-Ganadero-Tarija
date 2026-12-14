@@ -6,6 +6,7 @@ import '../bloc/agro_event.dart';
 import '../bloc/agro_state.dart';
 import 'active_recall_screen.dart';
 import 'animales_screen.dart';
+import 'concurrencia_errores_screen.dart';
 
 /// Contenedor principal con navegación adaptativa entre Hato (BD Local CRUD) y Protocolos (Active Recall).
 class HomeShell extends StatefulWidget {
@@ -105,6 +106,11 @@ class _HomeShellState extends State<HomeShell> {
                       selectedIcon: Icon(Icons.psychology_alt_rounded),
                       label: Text('Active Recall'),
                     ),
+                    NavigationRailDestination(
+                      icon: Icon(Icons.speed_outlined),
+                      selectedIcon: Icon(Icons.speed_rounded),
+                      label: Text('Concurrencia'),
+                    ),
                   ],
                 ),
                 const VerticalDivider(width: 1),
@@ -112,7 +118,11 @@ class _HomeShellState extends State<HomeShell> {
               Expanded(
                 child: IndexedStack(
                   index: _indiceTab,
-                  children: const [AnimalesScreen(), ActiveRecallScreen()],
+                  children: const [
+                    AnimalesScreen(),
+                    ActiveRecallScreen(),
+                    ConcurrenciaErroresScreen(),
+                  ],
                 ),
               ),
             ],
@@ -136,6 +146,12 @@ class _HomeShellState extends State<HomeShell> {
                     icon: Icon(Icons.psychology_alt_outlined),
                     selectedIcon: Icon(Icons.psychology_alt_rounded),
                     label: 'Active Recall',
+                  ),
+                  NavigationDestination(
+                    key: Key('tab_concurrencia'),
+                    icon: Icon(Icons.speed_outlined),
+                    selectedIcon: Icon(Icons.speed_rounded),
+                    label: 'Concurrencia',
                   ),
                 ],
               ),

@@ -6,7 +6,6 @@ import '../datasources/agro_local_datasource.dart';
 import '../models/animal_model.dart';
 
 /// Implementación del contrato AgroRepository (capa de Datos -> implementa Dominio).
-/// Traduce entidades puras del dominio hacia modelos persistibles en AgroLocalDataSource.
 class AgroRepositoryImpl implements AgroRepository {
   const AgroRepositoryImpl({required this.localDataSource});
 
@@ -31,8 +30,15 @@ class AgroRepositoryImpl implements AgroRepository {
   );
 
   @override
+  Stream<List<Animal>> observarAnimales() => localDataSource.observarAnimales();
+
+  @override
   Future<Animal> crearAnimal(Animal animal) =>
       localDataSource.crearAnimal(AnimalModel.fromEntity(animal));
+
+  @override
+  Future<int> crearAnimalesEnLote(List<Animal> animales) => localDataSource
+      .crearAnimalesEnLote(animales.map(AnimalModel.fromEntity).toList());
 
   @override
   Future<Animal> actualizarAnimal(Animal animal) =>

@@ -240,6 +240,40 @@ class _AnimalesScreenState extends State<AnimalesScreen> {
                                   semanticsLabel: 'Actualizando inventario',
                                 ),
                               ],
+                              if (state.errorSincronizacion != null) ...[
+                                const SizedBox(height: 8),
+                                Card(
+                                  color: esquema.errorContainer,
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(12),
+                                    child: Row(
+                                      children: [
+                                        Icon(
+                                          Icons.wifi_off_rounded,
+                                          color: esquema.onErrorContainer,
+                                        ),
+                                        const SizedBox(width: 10),
+                                        Expanded(
+                                          child: Text(
+                                            state.errorSincronizacion!,
+                                            style: TextStyle(
+                                              color: esquema.onErrorContainer,
+                                            ),
+                                          ),
+                                        ),
+                                        TextButton(
+                                          onPressed: () => bloc.add(
+                                            const SimularSincronizacionEvent(
+                                              forzarRecuperacion: true,
+                                            ),
+                                          ),
+                                          child: const Text('Reintentar'),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ],
                           ],
                         ),

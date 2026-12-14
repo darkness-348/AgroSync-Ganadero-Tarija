@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:web/web.dart' as web;
@@ -8,11 +9,20 @@ import '../models/predio_model.dart';
 import 'agro_local_datasource.dart';
 import 'datos_semilla_agrosync.dart';
 
-/// Fuente de datos local persistente para navegador Web mediante localStorage.
+/// Fuente de datos local persistente para navegador Web mediante localStorage + Stream reactivo.
 class WebLocalDataSource implements AgroLocalDataSource {
   static const String _clavePredios = 'agrosync_tarija_predios_v1';
   static const String _claveHatos = 'agrosync_tarija_hatos_v1';
   static const String _claveAnimales = 'agrosync_tarija_animales_v1';
+
+  final _animalesController = StreamController<List<AnimalModel>>.broadcast();
+
+  void _emitirSnapshot(List<AnimalModel> animales) {
+    if (_animalesController.isClosed) return;
+    final ordenados = List<AnimalModel>.from(animales)
+      ..sort((a, b) => b.fechaActualizacion.compareTo(a.fechaActualizacion));
+    _animalesController.add(List<AnimalModel>.unmodifiable(ordenados));
+  }
 
   @override
   Future<void> inicializar() async {
@@ -35,7 +45,11 @@ class WebLocalDataSource implements AgroLocalDataSource {
         DatosSemillaAgroSync.animalesIniciales().map((a) => a.toMap()).toList(),
       );
     }
+    _emitirSnapshot(_leerLista(_claveAnimales).map(AnimalModel.fromMap).toList());
   }
+
+  @override
+  Stream<List<AnimalModel>> observarAnimales() => _animalesController.stream;
 
   List<Map<String, Object?>> _leerLista(String clave) {
     final crudo = web.window.localStorage.getItem(clave);
@@ -119,7 +133,40 @@ class WebLocalDataSource implements AgroLocalDataSource {
     );
     actuales.add(registro);
     _guardarLista(_claveAnimales, actuales.map((a) => a.toMap()).toList());
+    _emitirSnapshot(actuales);
     return registro;
+  }
+
+  @override
+  Future<int> crearAnimalesEnLote(List<AnimalModel> animales) async {
+    if (animales.isEmpty) return 0;
+    await inicializar();
+    final actuales = _leerLista(_claveAnimales)
+        .map(AnimalModel.fromMap)
+        .toList();
+    final caravanasExistentes = actuales
+        .map((a) => a.numeroCaravana.toLowerCase())
+        .toSet();
+
+    var insertados = 0;
+    for (final animal in animales) {
+      final clave = animal.numeroCaravana.toLowerCase();
+      if (caravanasExistentes.contains(clave)) continue;
+      caravanasExistentes.add(clave);
+      actuales.add(
+        AnimalModel.fromEntity(
+          animal.copyWith(
+            estadoSync: 'PENDIENTE',
+            fechaActualizacion: DateTime.now(),
+          ),
+        ),
+      );
+      insertados++;
+    }
+
+    _guardarLista(_claveAnimales, actuales.map((a) => a.toMap()).toList());
+    _emitirSnapshot(actuales);
+    return insertados;
   }
 
   @override
@@ -149,6 +196,7 @@ class WebLocalDataSource implements AgroLocalDataSource {
     );
     actuales[indice] = actualizado;
     _guardarLista(_claveAnimales, actuales.map((a) => a.toMap()).toList());
+    _emitirSnapshot(actuales);
     return actualizado;
   }
 
@@ -160,6 +208,7 @@ class WebLocalDataSource implements AgroLocalDataSource {
         .toList()
       ..removeWhere((a) => a.idAnimal == idAnimal);
     _guardarLista(_claveAnimales, actuales.map((a) => a.toMap()).toList());
+    _emitirSnapshot(actuales);
   }
 
   @override
@@ -183,9 +232,14 @@ class WebLocalDataSource implements AgroLocalDataSource {
     }).toList();
 
     _guardarLista(_claveAnimales, actualizados.map((a) => a.toMap()).toList());
+    _emitirSnapshot(actualizados);
     return contador;
   }
 
   @override
-  Future<void> cerrar() async {}
+  Future<void> cerrar() async {
+    if (!_animalesController.isClosed) {
+      await _animalesController.close();
+    }
+  }
 }

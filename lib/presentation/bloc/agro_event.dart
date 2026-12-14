@@ -1,6 +1,7 @@
 import 'package:equatable/equatable.dart';
 
 import '../../domain/entities/animal.dart';
+import '../../domain/entities/lote_procesamiento.dart';
 import '../../domain/entities/protocolo_recall.dart';
 
 /// Eventos / Intents del flujo unidireccional UDF (Vista -> Evento -> BLoC).
@@ -13,6 +14,15 @@ sealed class AgroEvent extends Equatable {
 
 final class CargarDatosInicialesEvent extends AgroEvent {
   const CargarDatosInicialesEvent();
+}
+
+final class AnimalesActualizadosStreamEvent extends AgroEvent {
+  const AnimalesActualizadosStreamEvent(this.animales);
+
+  final List<Animal> animales;
+
+  @override
+  List<Object?> get props => [animales];
 }
 
 final class BuscarAnimalesEvent extends AgroEvent {
@@ -60,8 +70,44 @@ final class EliminarAnimalEvent extends AgroEvent {
   List<Object?> get props => [idAnimal];
 }
 
+final class CambiarFalloRedSimuladoEvent extends AgroEvent {
+  const CambiarFalloRedSimuladoEvent(this.fallo);
+
+  final TipoFalloRedSimulado fallo;
+
+  @override
+  List<Object?> get props => [fallo];
+}
+
 final class SimularSincronizacionEvent extends AgroEvent {
-  const SimularSincronizacionEvent();
+  const SimularSincronizacionEvent({this.forzarRecuperacion = false});
+
+  final bool forzarRecuperacion;
+
+  @override
+  List<Object?> get props => [forzarRecuperacion];
+}
+
+final class IniciarProcesamientoMasivoEvent extends AgroEvent {
+  const IniciarProcesamientoMasivoEvent({
+    this.cantidadTotal = 4000,
+    this.registrosAInsertarEnBd = 50,
+  });
+
+  final int cantidadTotal;
+  final int registrosAInsertarEnBd;
+
+  @override
+  List<Object?> get props => [cantidadTotal, registrosAInsertarEnBd];
+}
+
+final class ProgresoLoteActualizadoEvent extends AgroEvent {
+  const ProgresoLoteActualizadoEvent(this.progreso);
+
+  final ProgresoLoteMasivo progreso;
+
+  @override
+  List<Object?> get props => [progreso];
 }
 
 final class ActualizarRespuestaRecallEvent extends AgroEvent {

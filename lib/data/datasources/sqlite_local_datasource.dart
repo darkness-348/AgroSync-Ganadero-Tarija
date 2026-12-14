@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
@@ -10,12 +11,13 @@ import 'agro_local_datasource.dart';
 import 'datos_semilla_agrosync.dart';
 
 /// Fuente de datos local real en SQLite (Android, iOS, Desktop y Tests).
-/// Fiel al modelo relacional (PK/FK, ISO 8601 y estadoSync) de la Actividad 3.
+/// Incluye transacciones batch para cargas masivas y StreamController broadcast reactivo.
 class SqliteLocalDataSource implements AgroLocalDataSource {
   SqliteLocalDataSource({this.rutaPersonalizadaDb});
 
   final String? rutaPersonalizadaDb;
   Database? _db;
+  final _animalesController = StreamController<List<AnimalModel>>.broadcast();
 
   static bool _ffiInicializado = false;
 
@@ -46,6 +48,14 @@ class SqliteLocalDataSource implements AgroLocalDataSource {
     );
 
     return _db!;
+  }
+
+  Future<void> _emitirSnapshotActual() async {
+    if (_animalesController.isClosed) return;
+    final lista = await obtenerAnimales();
+    if (!_animalesController.isClosed) {
+      _animalesController.add(List<AnimalModel>.unmodifiable(lista));
+    }
   }
 
   Future<void> _crearEsquema(Database db) async {
@@ -121,25 +131,31 @@ class SqliteLocalDataSource implements AgroLocalDataSource {
   }
 
   Future<void> _sembrarDatosIniciales(Database db) async {
-    await db.insert('Usuario', DatosSemillaAgroSync.usuarioInicial());
+    await db.transaction((txn) async {
+      final batch = txn.batch();
+      batch.insert('Usuario', DatosSemillaAgroSync.usuarioInicial());
 
-    for (final predio in DatosSemillaAgroSync.prediosIniciales()) {
-      await db.insert('Predio', predio.toMap());
-    }
-
-    for (final hato in DatosSemillaAgroSync.hatosIniciales()) {
-      await db.insert('Hato', hato.toMap());
-    }
-
-    for (final animal in DatosSemillaAgroSync.animalesIniciales()) {
-      await db.insert('Animal', animal.toMap());
-    }
+      for (final predio in DatosSemillaAgroSync.prediosIniciales()) {
+        batch.insert('Predio', predio.toMap());
+      }
+      for (final hato in DatosSemillaAgroSync.hatosIniciales()) {
+        batch.insert('Hato', hato.toMap());
+      }
+      for (final animal in DatosSemillaAgroSync.animalesIniciales()) {
+        batch.insert('Animal', animal.toMap());
+      }
+      await batch.commit(noResult: true);
+    });
   }
 
   @override
   Future<void> inicializar() async {
     await _obtenerDb();
+    await _emitirSnapshotActual();
   }
+
+  @override
+  Stream<List<AnimalModel>> observarAnimales() => _animalesController.stream;
 
   @override
   Future<List<PredioModel>> obtenerPredios() async {
@@ -199,7 +215,37 @@ class SqliteLocalDataSource implements AgroLocalDataSource {
       registro.toMap(),
       conflictAlgorithm: ConflictAlgorithm.abort,
     );
+    await _emitirSnapshotActual();
     return registro;
+  }
+
+  @override
+  Future<int> crearAnimalesEnLote(List<AnimalModel> animales) async {
+    if (animales.isEmpty) return 0;
+    final db = await _obtenerDb();
+    var insertados = 0;
+
+    await db.transaction((txn) async {
+      final batch = txn.batch();
+      for (final animal in animales) {
+        final registro = AnimalModel.fromEntity(
+          animal.copyWith(
+            estadoSync: 'PENDIENTE',
+            fechaActualizacion: DateTime.now(),
+          ),
+        );
+        batch.insert(
+          'Animal',
+          registro.toMap(),
+          conflictAlgorithm: ConflictAlgorithm.ignore,
+        );
+      }
+      final resultados = await batch.commit(noResult: false);
+      insertados = resultados.where((id) => id is int && id > 0).length;
+    });
+
+    await _emitirSnapshotActual();
+    return insertados;
   }
 
   @override
@@ -219,6 +265,7 @@ class SqliteLocalDataSource implements AgroLocalDataSource {
         'No se encontró el animal con ID ${actualizado.idAnimal}.',
       );
     }
+    await _emitirSnapshotActual();
     return actualizado;
   }
 
@@ -230,13 +277,14 @@ class SqliteLocalDataSource implements AgroLocalDataSource {
       where: 'idAnimal = ?',
       whereArgs: [idAnimal],
     );
+    await _emitirSnapshotActual();
   }
 
   @override
   Future<int> sincronizarPendientes() async {
     final db = await _obtenerDb();
     final ahora = DateTime.now().toIso8601String();
-    return db.update(
+    final actualizados = await db.update(
       'Animal',
       {
         'estadoSync': 'SINCRONIZADO',
@@ -245,10 +293,17 @@ class SqliteLocalDataSource implements AgroLocalDataSource {
       where: 'estadoSync = ?',
       whereArgs: ['PENDIENTE'],
     );
+    if (actualizados > 0) {
+      await _emitirSnapshotActual();
+    }
+    return actualizados;
   }
 
   @override
   Future<void> cerrar() async {
+    if (!_animalesController.isClosed) {
+      await _animalesController.close();
+    }
     if (_db != null && _db!.isOpen) {
       await _db!.close();
     }

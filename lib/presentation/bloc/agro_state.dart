@@ -4,6 +4,7 @@ import 'package:equatable/equatable.dart';
 
 import '../../domain/entities/animal.dart';
 import '../../domain/entities/hato.dart';
+import '../../domain/entities/lote_procesamiento.dart';
 import '../../domain/entities/predio.dart';
 import '../../domain/entities/protocolo_recall.dart';
 
@@ -135,6 +136,9 @@ class AgroState extends Equatable {
     required this.mensajeError,
     required this.mensajeExito,
     required this.activeRecall,
+    this.falloRedSimulado = TipoFalloRedSimulado.ninguno,
+    this.errorSincronizacion,
+    this.progresoLote = const ProgresoLoteMasivo.inactivo(),
   });
 
   factory AgroState.inicial([
@@ -164,6 +168,9 @@ class AgroState extends Equatable {
   final String? mensajeError;
   final String? mensajeExito;
   final ActiveRecallState activeRecall;
+  final TipoFalloRedSimulado falloRedSimulado;
+  final String? errorSincronizacion;
+  final ProgresoLoteMasivo progresoLote;
 
   List<Animal> get animalesVisibles {
     final consulta = consultaBusqueda.trim().toLowerCase();
@@ -213,6 +220,9 @@ class AgroState extends Equatable {
     Object? mensajeError = _sinCambio,
     Object? mensajeExito = _sinCambio,
     ActiveRecallState? activeRecall,
+    TipoFalloRedSimulado? falloRedSimulado,
+    Object? errorSincronizacion = _sinCambio,
+    ProgresoLoteMasivo? progresoLote,
   }) {
     return AgroState(
       cargando: cargando ?? this.cargando,
@@ -234,6 +244,11 @@ class AgroState extends Equatable {
           ? this.mensajeExito
           : mensajeExito as String?,
       activeRecall: activeRecall ?? this.activeRecall,
+      falloRedSimulado: falloRedSimulado ?? this.falloRedSimulado,
+      errorSincronizacion: identical(errorSincronizacion, _sinCambio)
+          ? this.errorSincronizacion
+          : errorSincronizacion as String?,
+      progresoLote: progresoLote ?? this.progresoLote,
     );
   }
 
@@ -250,6 +265,9 @@ class AgroState extends Equatable {
         mensajeError,
         mensajeExito,
         activeRecall,
+        falloRedSimulado,
+        errorSincronizacion,
+        progresoLote,
       ];
 }
 

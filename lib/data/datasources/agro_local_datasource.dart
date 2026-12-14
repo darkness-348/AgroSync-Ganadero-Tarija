@@ -2,7 +2,7 @@ import '../models/animal_model.dart';
 import '../models/hato_model.dart';
 import '../models/predio_model.dart';
 
-/// Contrato de fuente de datos local (SQLite nativo o localStorage en Web).
+/// Contrato de fuente de datos local (SQLite nativo o localStorage en Web) con soporte reactivo.
 abstract class AgroLocalDataSource {
   Future<void> inicializar();
 
@@ -15,7 +15,12 @@ abstract class AgroLocalDataSource {
     String? estadoSync,
   });
 
+  /// Flujo reactivo continuo que notifica cualquier cambio en la tabla Animal.
+  Stream<List<AnimalModel>> observarAnimales();
+
   Future<AnimalModel> crearAnimal(AnimalModel animal);
+
+  Future<int> crearAnimalesEnLote(List<AnimalModel> animales);
 
   Future<AnimalModel> actualizarAnimal(AnimalModel animal);
 

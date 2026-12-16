@@ -3,7 +3,6 @@ import '../entities/hato.dart';
 import '../entities/predio.dart';
 
 /// Contrato de repositorio en la capa de Dominio (Principio de Inversión de Dependencias).
-/// Expone operaciones CRUD, inserción en lote y flujo reactivo continuo [observarAnimales].
 abstract class AgroRepository {
   Future<void> inicializar();
 
@@ -16,12 +15,11 @@ abstract class AgroRepository {
     String? estadoSync,
   });
 
-  /// Flujo reactivo continuo que emite un snapshot inmutable ante cada cambio en BD local.
+  /// Flujo reactivo continuo filtrando siempre isDeleted == false.
   Stream<List<Animal>> observarAnimales();
 
   Future<Animal> crearAnimal(Animal animal);
 
-  /// Inserta múltiples registros válidos en una sola operación atómica (batch/transacción).
   Future<int> crearAnimalesEnLote(List<Animal> animales);
 
   Future<Animal> actualizarAnimal(Animal animal);
@@ -29,6 +27,16 @@ abstract class AgroRepository {
   Future<void> eliminarAnimal(String idAnimal);
 
   Future<int> sincronizarPendientes();
+
+  Future<List<Animal>> obtenerPendientesSync();
+
+  Future<void> confirmarPushExitoso(List<Animal> confirmados);
+
+  Future<int> aplicarCambiosPull(List<Animal> remotos);
+
+  Future<int> obtenerLastSyncMs();
+
+  Future<void> guardarLastSyncMs(int epochMs);
 
   Future<void> cerrar();
 }

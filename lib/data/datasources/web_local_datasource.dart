@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:web/web.dart' as web;
 
+import '../../domain/entities/animal.dart';
 import '../models/animal_model.dart';
 import '../models/hato_model.dart';
 import '../models/predio_model.dart';
@@ -10,18 +11,20 @@ import 'agro_local_datasource.dart';
 import 'datos_semilla_agrosync.dart';
 
 /// Fuente de datos local persistente para navegador Web mediante localStorage + Stream reactivo.
+/// Soporta los 5 metadatos de resiliencia, Soft Delete, LWW Epoch UTC y lastSyncMs.
 class WebLocalDataSource implements AgroLocalDataSource {
-  static const String _clavePredios = 'agrosync_tarija_predios_v1';
-  static const String _claveHatos = 'agrosync_tarija_hatos_v1';
-  static const String _claveAnimales = 'agrosync_tarija_animales_v1';
+  static const String _clavePredios = 'agrosync_tarija_predios_v2';
+  static const String _claveHatos = 'agrosync_tarija_hatos_v2';
+  static const String _claveAnimales = 'agrosync_tarija_animales_v2';
+  static const String _claveLastSync = 'agrosync_tarija_last_sync_ms_v2';
 
   final _animalesController = StreamController<List<AnimalModel>>.broadcast();
 
-  void _emitirSnapshot(List<AnimalModel> animales) {
+  void _emitirSnapshot(List<AnimalModel> todos) {
     if (_animalesController.isClosed) return;
-    final ordenados = List<AnimalModel>.from(animales)
-      ..sort((a, b) => b.fechaActualizacion.compareTo(a.fechaActualizacion));
-    _animalesController.add(List<AnimalModel>.unmodifiable(ordenados));
+    final visibles = todos.where((a) => !a.isDeleted).toList()
+      ..sort((a, b) => b.updatedAtMs.compareTo(a.updatedAtMs));
+    _animalesController.add(List<AnimalModel>.unmodifiable(visibles));
   }
 
   @override
@@ -86,7 +89,10 @@ class WebLocalDataSource implements AgroLocalDataSource {
     String? estadoSync,
   }) async {
     await inicializar();
-    var animales = _leerLista(_claveAnimales).map(AnimalModel.fromMap).toList();
+    var animales = _leerLista(_claveAnimales)
+        .map(AnimalModel.fromMap)
+        .where((a) => !a.isDeleted)
+        .toList();
 
     if (consulta != null && consulta.trim().isNotEmpty) {
       final texto = consulta.trim().toLowerCase();
@@ -103,9 +109,7 @@ class WebLocalDataSource implements AgroLocalDataSource {
       animales = animales.where((a) => a.estadoSync == estadoSync).toList();
     }
 
-    animales.sort(
-      (a, b) => b.fechaActualizacion.compareTo(a.fechaActualizacion),
-    );
+    animales.sort((a, b) => b.updatedAtMs.compareTo(a.updatedAtMs));
     return animales;
   }
 
@@ -117,6 +121,7 @@ class WebLocalDataSource implements AgroLocalDataSource {
         .toList();
     final existeCaravana = actuales.any(
       (a) =>
+          !a.isDeleted &&
           a.numeroCaravana.toLowerCase() == animal.numeroCaravana.toLowerCase(),
     );
     if (existeCaravana) {
@@ -125,10 +130,14 @@ class WebLocalDataSource implements AgroLocalDataSource {
       );
     }
 
+    final ahora = DateTime.now().toUtc();
     final registro = AnimalModel.fromEntity(
       animal.copyWith(
         estadoSync: 'PENDIENTE',
-        fechaActualizacion: DateTime.now(),
+        syncStatus: SyncStatus.pendingInsert,
+        fechaActualizacion: ahora.toLocal(),
+        updatedAtMs: ahora.millisecondsSinceEpoch,
+        isDeleted: false,
       ),
     );
     actuales.add(registro);
@@ -145,8 +154,10 @@ class WebLocalDataSource implements AgroLocalDataSource {
         .map(AnimalModel.fromMap)
         .toList();
     final caravanasExistentes = actuales
+        .where((a) => !a.isDeleted)
         .map((a) => a.numeroCaravana.toLowerCase())
         .toSet();
+    final ahora = DateTime.now().toUtc();
 
     var insertados = 0;
     for (final animal in animales) {
@@ -157,7 +168,10 @@ class WebLocalDataSource implements AgroLocalDataSource {
         AnimalModel.fromEntity(
           animal.copyWith(
             estadoSync: 'PENDIENTE',
-            fechaActualizacion: DateTime.now(),
+            syncStatus: SyncStatus.pendingInsert,
+            fechaActualizacion: ahora.toLocal(),
+            updatedAtMs: ahora.millisecondsSinceEpoch,
+            isDeleted: false,
           ),
         ),
       );
@@ -182,6 +196,7 @@ class WebLocalDataSource implements AgroLocalDataSource {
 
     final caravanaDuplicada = actuales.any(
       (a) =>
+          !a.isDeleted &&
           a.idAnimal != animal.idAnimal &&
           a.numeroCaravana.toLowerCase() == animal.numeroCaravana.toLowerCase(),
     );
@@ -191,8 +206,21 @@ class WebLocalDataSource implements AgroLocalDataSource {
       );
     }
 
+    final previo = actuales[indice];
+    final nuevoSyncStatus = previo.syncStatus == SyncStatus.pendingInsert
+        ? SyncStatus.pendingInsert
+        : SyncStatus.pendingUpdate;
+    final ahora = DateTime.now().toUtc();
+
     final actualizado = AnimalModel.fromEntity(
-      animal.copyWith(fechaActualizacion: DateTime.now()),
+      animal.copyWith(
+        estadoSync: 'PENDIENTE',
+        syncStatus: nuevoSyncStatus,
+        remoteId: previo.remoteId,
+        fechaActualizacion: ahora.toLocal(),
+        updatedAtMs: ahora.millisecondsSinceEpoch,
+        isDeleted: false,
+      ),
     );
     actuales[indice] = actualizado;
     _guardarLista(_claveAnimales, actuales.map((a) => a.toMap()).toList());
@@ -205,8 +233,26 @@ class WebLocalDataSource implements AgroLocalDataSource {
     await inicializar();
     final actuales = _leerLista(_claveAnimales)
         .map(AnimalModel.fromMap)
-        .toList()
-      ..removeWhere((a) => a.idAnimal == idAnimal);
+        .toList();
+    final idx = actuales.indexWhere((a) => a.idAnimal == idAnimal);
+    if (idx == -1) return;
+
+    final previo = actuales[idx];
+    if (previo.syncStatus == SyncStatus.pendingInsert &&
+        previo.remoteId == null) {
+      actuales.removeAt(idx);
+    } else {
+      final ahora = DateTime.now().toUtc();
+      actuales[idx] = AnimalModel.fromEntity(
+        previo.copyWith(
+          isDeleted: true,
+          syncStatus: SyncStatus.pendingDelete,
+          estadoSync: 'PENDIENTE',
+          fechaActualizacion: ahora.toLocal(),
+          updatedAtMs: ahora.millisecondsSinceEpoch,
+        ),
+      );
+    }
     _guardarLista(_claveAnimales, actuales.map((a) => a.toMap()).toList());
     _emitirSnapshot(actuales);
   }
@@ -219,12 +265,13 @@ class WebLocalDataSource implements AgroLocalDataSource {
         .toList();
     var contador = 0;
     final actualizados = actuales.map((a) {
-      if (a.estadoSync == 'PENDIENTE') {
+      if (a.estadoSync == 'PENDIENTE' && !a.isDeleted) {
         contador++;
         return AnimalModel.fromEntity(
           a.copyWith(
+            remoteId: a.idAnimal,
             estadoSync: 'SINCRONIZADO',
-            fechaActualizacion: DateTime.now(),
+            syncStatus: SyncStatus.synced,
           ),
         );
       }
@@ -234,6 +281,98 @@ class WebLocalDataSource implements AgroLocalDataSource {
     _guardarLista(_claveAnimales, actualizados.map((a) => a.toMap()).toList());
     _emitirSnapshot(actualizados);
     return contador;
+  }
+
+  @override
+  Future<List<AnimalModel>> obtenerPendientesSync() async {
+    await inicializar();
+    return _leerLista(_claveAnimales)
+        .map(AnimalModel.fromMap)
+        .where((a) => a.syncStatus != SyncStatus.synced)
+        .toList();
+  }
+
+  @override
+  Future<void> confirmarPushExitoso(List<AnimalModel> confirmados) async {
+    if (confirmados.isEmpty) return;
+    await inicializar();
+    final actuales = _leerLista(_claveAnimales)
+        .map(AnimalModel.fromMap)
+        .toList();
+    final confirmadosPorId = {for (final c in confirmados) c.idAnimal: c};
+
+    final resultado = <AnimalModel>[];
+    for (final a in actuales) {
+      final conf = confirmadosPorId[a.idAnimal];
+      if (conf == null) {
+        resultado.add(a);
+      } else if (conf.isDeleted) {
+        // Borrado físico definitivo tras confirmación de la Web API
+        continue;
+      } else {
+        resultado.add(
+          AnimalModel.fromEntity(
+            a.copyWith(
+              remoteId: a.idAnimal,
+              syncStatus: SyncStatus.synced,
+              estadoSync: 'SINCRONIZADO',
+            ),
+          ),
+        );
+      }
+    }
+
+    _guardarLista(_claveAnimales, resultado.map((a) => a.toMap()).toList());
+    _emitirSnapshot(resultado);
+  }
+
+  @override
+  Future<int> aplicarCambiosPull(List<AnimalModel> remotos) async {
+    if (remotos.isEmpty) return 0;
+    await inicializar();
+    final actuales = _leerLista(_claveAnimales)
+        .map(AnimalModel.fromMap)
+        .toList();
+    final porId = {for (final a in actuales) a.idAnimal: a};
+    var aplicados = 0;
+
+    for (final remoto in remotos) {
+      final local = porId[remoto.idAnimal];
+      if (remoto.isDeleted) {
+        if (local != null) {
+          porId.remove(remoto.idAnimal);
+          aplicados++;
+        }
+      } else if (local == null ||
+          local.syncStatus == SyncStatus.synced ||
+          remoto.updatedAtMs > local.updatedAtMs) {
+        porId[remoto.idAnimal] = AnimalModel.fromEntity(
+          remoto.copyWith(
+            remoteId: remoto.idAnimal,
+            syncStatus: SyncStatus.synced,
+            estadoSync: 'SINCRONIZADO',
+            isDeleted: false,
+          ),
+        );
+        aplicados++;
+      }
+    }
+
+    final listaFinal = porId.values.toList();
+    _guardarLista(_claveAnimales, listaFinal.map((a) => a.toMap()).toList());
+    _emitirSnapshot(listaFinal);
+    return aplicados;
+  }
+
+  @override
+  Future<int> obtenerLastSyncMs() async {
+    final val = web.window.localStorage.getItem(_claveLastSync);
+    return int.tryParse(val ?? '0') ?? 0;
+  }
+
+  @override
+  Future<void> guardarLastSyncMs(int epochMs) async {
+    web.window.localStorage.setItem(_claveLastSync, epochMs.toString());
   }
 
   @override

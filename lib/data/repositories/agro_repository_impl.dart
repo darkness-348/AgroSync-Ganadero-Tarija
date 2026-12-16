@@ -53,5 +53,24 @@ class AgroRepositoryImpl implements AgroRepository {
       localDataSource.sincronizarPendientes();
 
   @override
+  Future<List<Animal>> obtenerPendientesSync() =>
+      localDataSource.obtenerPendientesSync();
+
+  @override
+  Future<void> confirmarPushExitoso(List<Animal> confirmados) => localDataSource
+      .confirmarPushExitoso(confirmados.map(AnimalModel.fromEntity).toList());
+
+  @override
+  Future<int> aplicarCambiosPull(List<Animal> remotos) => localDataSource
+      .aplicarCambiosPull(remotos.map(AnimalModel.fromEntity).toList());
+
+  @override
+  Future<int> obtenerLastSyncMs() => localDataSource.obtenerLastSyncMs();
+
+  @override
+  Future<void> guardarLastSyncMs(int epochMs) =>
+      localDataSource.guardarLastSyncMs(epochMs);
+
+  @override
   Future<void> cerrar() => localDataSource.cerrar();
 }

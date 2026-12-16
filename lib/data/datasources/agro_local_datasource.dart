@@ -2,7 +2,8 @@ import '../models/animal_model.dart';
 import '../models/hato_model.dart';
 import '../models/predio_model.dart';
 
-/// Contrato de fuente de datos local (SQLite nativo o localStorage en Web) con soporte reactivo.
+/// Contrato de fuente de datos local (SQLite nativo o localStorage en Web)
+/// con soporte Offline-First (Soft Delete, LWW Epoch UTC y transacciones de sincronización).
 abstract class AgroLocalDataSource {
   Future<void> inicializar();
 
@@ -15,7 +16,7 @@ abstract class AgroLocalDataSource {
     String? estadoSync,
   });
 
-  /// Flujo reactivo continuo que notifica cualquier cambio en la tabla Animal.
+  /// Flujo reactivo continuo filtrando siempre isDeleted == false.
   Stream<List<AnimalModel>> observarAnimales();
 
   Future<AnimalModel> crearAnimal(AnimalModel animal);
@@ -27,6 +28,17 @@ abstract class AgroLocalDataSource {
   Future<void> eliminarAnimal(String idAnimal);
 
   Future<int> sincronizarPendientes();
+
+  /// Operaciones de respaldo para SyncEngine (PUSH/PULL con HTTP fuera de transacciones SQLite).
+  Future<List<AnimalModel>> obtenerPendientesSync();
+
+  Future<void> confirmarPushExitoso(List<AnimalModel> confirmados);
+
+  Future<int> aplicarCambiosPull(List<AnimalModel> remotos);
+
+  Future<int> obtenerLastSyncMs();
+
+  Future<void> guardarLastSyncMs(int epochMs);
 
   Future<void> cerrar();
 }

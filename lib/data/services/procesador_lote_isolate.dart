@@ -98,9 +98,13 @@ ResultadoAnalisisIsolate procesarYValidarLoteEnIsolate(
     }
 
     sumaPesos += pesoKg;
+    final hexIndex = i.toRadixString(16).padLeft(12, '0');
+    final loteHex = (solicitud.prefijoLote.hashCode.abs() & 0xFFFF)
+        .toRadixString(16)
+        .padLeft(4, '0');
     validos.add(
       Animal(
-        idAnimal: 'lote-${solicitud.prefijoLote}-$i',
+        idAnimal: '22222222-$loteHex-4222-8222-$hexIndex',
         idHatoFK: hatos[i % hatos.length],
         numeroCaravana: caravana,
         raza: raza,
@@ -109,7 +113,10 @@ ResultadoAnalisisIsolate procesarYValidarLoteEnIsolate(
         pesoActualKg: double.parse(pesoKg.toStringAsFixed(1)),
         estado: 'Activo',
         estadoSync: 'PENDIENTE',
+        syncStatus: SyncStatus.pendingInsert,
         fechaActualizacion: ahora,
+        updatedAtMs: ahora.toUtc().millisecondsSinceEpoch,
+        isDeleted: false,
       ),
     );
   }

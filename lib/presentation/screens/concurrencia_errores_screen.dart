@@ -19,6 +19,15 @@ class ConcurrenciaErroresScreen extends StatefulWidget {
 
 class _ConcurrenciaErroresScreenState extends State<ConcurrenciaErroresScreen> {
   int _toquesFluidez = 0;
+  late final TextEditingController _urlApiCtrl = TextEditingController(
+    text: context.read<AgroBloc>().state.urlApiSync,
+  );
+
+  @override
+  void dispose() {
+    _urlApiCtrl.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -38,6 +47,94 @@ class _ConcurrenciaErroresScreenState extends State<ConcurrenciaErroresScreen> {
             child: ListView(
               padding: const EdgeInsets.all(16),
               children: [
+                // =============================================================
+                // BLOQUE 0 (Actividad 7): Ecosistema Híbrido Real (PUSH / PULL)
+                // =============================================================
+                Card.outlined(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(18),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(Icons.sync_alt_rounded, color: esquema.primary),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'Ecosistema Híbrido (Web API .NET + SQL Server)',
+                                style: tema.textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          'Sincronización bidireccional PUSH/PULL con UUID global, Last-Write-Wins (Epoch UTC ms), Idempotencia y propagación de Soft Delete.',
+                          style: tema.textTheme.bodySmall?.copyWith(
+                            color: esquema.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        TextField(
+                          key: const Key('campo_url_api_sync'),
+                          controller: _urlApiCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'URL Base Web API (ASP.NET Core)',
+                            hintText: 'http://localhost:5050/api/sync',
+                            prefixIcon: Icon(Icons.link_rounded),
+                            isDense: true,
+                          ),
+                          onChanged: (valor) =>
+                              bloc.add(CambiarUrlApiSyncEvent(valor)),
+                        ),
+                        const SizedBox(height: 10),
+                        FilledButton.icon(
+                          key: const Key('btn_sync_web_api'),
+                          onPressed: state.operacionEnCurso
+                              ? null
+                              : () => bloc.add(
+                                  const SincronizarConServidorEvent(),
+                                ),
+                          icon: const Icon(Icons.cloud_sync_rounded),
+                          label: const Text(
+                            'Sincronizar ahora con Web API (PUSH + PULL)',
+                          ),
+                        ),
+                        if (state.ultimoResultadoSync != null) ...[
+                          const SizedBox(height: 10),
+                          Container(
+                            key: const Key('panel_resultado_sync_hibrida'),
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF0FDF4),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: const Color(0xFF22C55E),
+                              ),
+                            ),
+                            child: Text(
+                              'Última convergencia: ${state.ultimoResultadoSync!.resumenTexto}',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFF166534),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+
+                const SizedBox(height: 14),
+
                 // =============================================================
                 // BLOQUE 1: Procesamiento Masivo en Isolate + Stream Reactivo
                 // =============================================================

@@ -263,9 +263,7 @@ class _AnimalesScreenState extends State<AnimalesScreen> {
                                         ),
                                         TextButton(
                                           onPressed: () => bloc.add(
-                                            const SimularSincronizacionEvent(
-                                              forzarRecuperacion: true,
-                                            ),
+                                            const SincronizarConServidorEvent(),
                                           ),
                                           child: const Text('Reintentar'),
                                         ),

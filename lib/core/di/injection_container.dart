@@ -2,6 +2,7 @@ import '../../data/datasources/banco_protocolos_ganaderos.dart';
 import '../../data/datasources/datasource_factory.dart';
 import '../../data/repositories/agro_repository_impl.dart';
 import '../../data/services/lote_masivo_stream_service.dart';
+import '../../data/services/sync_engine.dart';
 import '../../domain/entities/protocolo_recall.dart';
 import '../../domain/repositories/agro_repository.dart';
 import '../../domain/usecases/actualizar_animal_usecase.dart';
@@ -25,6 +26,7 @@ class InjectionContainer {
     required AgroRepository repository,
     List<ProtocoloRecall> protocolos = bancoProtocolosGanaderos,
     LoteMasivoStreamService? loteMasivoService,
+    SyncEngine? syncEngine,
     Duration tiempoLimiteSync = const Duration(seconds: 3),
     Duration latenciaSyncNormal = const Duration(milliseconds: 250),
   }) {
@@ -38,6 +40,7 @@ class InjectionContainer {
       sincronizarPendientes: SincronizarPendientesUseCase(repository),
       loteMasivoService:
           loteMasivoService ?? LoteMasivoStreamService(repository: repository),
+      syncEngine: syncEngine ?? SyncEngine(repository: repository),
       protocolos: protocolos,
       tiempoLimiteSync: tiempoLimiteSync,
       latenciaSyncNormal: latenciaSyncNormal,

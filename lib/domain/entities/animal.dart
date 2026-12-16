@@ -1,8 +1,17 @@
 import 'package:equatable/equatable.dart';
 
-/// Entidad pura de dominio: Ficha individual bovina (Actividad 3 - RF-02).
+/// Estado granular de sincronización Offline-First (Actividad 7 - Criterio 2).
+enum SyncStatus {
+  synced,
+  pendingInsert,
+  pendingUpdate,
+  pendingDelete,
+}
+
+/// Entidad pura de dominio: Ficha individual bovina con los 5 metadatos de resiliencia:
+/// idAnimal (UUID), remoteId, syncStatus, updatedAtMs (Epoch UTC ms) e isDeleted (Soft Delete).
 class Animal extends Equatable {
-  const Animal({
+  Animal({
     required this.idAnimal,
     required this.idHatoFK,
     required this.numeroCaravana,
@@ -13,7 +22,17 @@ class Animal extends Equatable {
     this.estado = 'Activo',
     this.estadoSync = 'PENDIENTE',
     required this.fechaActualizacion,
-  });
+    this.remoteId,
+    SyncStatus? syncStatus,
+    int? updatedAtMs,
+    this.isDeleted = false,
+  }) : syncStatus =
+           syncStatus ??
+           (estadoSync == 'SINCRONIZADO'
+               ? SyncStatus.synced
+               : SyncStatus.pendingInsert),
+       updatedAtMs =
+           updatedAtMs ?? fechaActualizacion.toUtc().millisecondsSinceEpoch;
 
   final String idAnimal;
   final String idHatoFK;
@@ -26,6 +45,14 @@ class Animal extends Equatable {
   final String estadoSync;
   final DateTime fechaActualizacion;
 
+  // Metadatos de Resiliencia (Ecosistema Híbrido Offline-First)
+  final String? remoteId;
+  final SyncStatus syncStatus;
+  final int updatedAtMs;
+  final bool isDeleted;
+
+  bool get estaSincronizado => syncStatus == SyncStatus.synced;
+
   Animal copyWith({
     String? idAnimal,
     String? idHatoFK,
@@ -37,7 +64,25 @@ class Animal extends Equatable {
     String? estado,
     String? estadoSync,
     DateTime? fechaActualizacion,
+    Object? remoteId = _sinCambio,
+    SyncStatus? syncStatus,
+    int? updatedAtMs,
+    bool? isDeleted,
   }) {
+    final nuevoSyncStatus =
+        syncStatus ??
+        (estadoSync != null
+            ? (estadoSync == 'SINCRONIZADO'
+                  ? SyncStatus.synced
+                  : (this.syncStatus == SyncStatus.synced
+                        ? SyncStatus.pendingUpdate
+                        : this.syncStatus))
+            : this.syncStatus);
+    final nuevoEstadoSync =
+        estadoSync ??
+        (nuevoSyncStatus == SyncStatus.synced ? 'SINCRONIZADO' : 'PENDIENTE');
+    final nuevaFecha = fechaActualizacion ?? this.fechaActualizacion;
+
     return Animal(
       idAnimal: idAnimal ?? this.idAnimal,
       idHatoFK: idHatoFK ?? this.idHatoFK,
@@ -47,8 +92,18 @@ class Animal extends Equatable {
       fechaNacimiento: fechaNacimiento ?? this.fechaNacimiento,
       pesoActualKg: pesoActualKg ?? this.pesoActualKg,
       estado: estado ?? this.estado,
-      estadoSync: estadoSync ?? this.estadoSync,
-      fechaActualizacion: fechaActualizacion ?? this.fechaActualizacion,
+      estadoSync: nuevoEstadoSync,
+      fechaActualizacion: nuevaFecha,
+      remoteId: identical(remoteId, _sinCambio)
+          ? this.remoteId
+          : remoteId as String?,
+      syncStatus: nuevoSyncStatus,
+      updatedAtMs:
+          updatedAtMs ??
+          (fechaActualizacion != null
+              ? fechaActualizacion.toUtc().millisecondsSinceEpoch
+              : this.updatedAtMs),
+      isDeleted: isDeleted ?? this.isDeleted,
     );
   }
 
@@ -64,5 +119,11 @@ class Animal extends Equatable {
         estado,
         estadoSync,
         fechaActualizacion,
+        remoteId,
+        syncStatus,
+        updatedAtMs,
+        isDeleted,
       ];
 }
+
+const Object _sinCambio = Object();

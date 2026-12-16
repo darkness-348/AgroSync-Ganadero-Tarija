@@ -88,6 +88,19 @@ final class SimularSincronizacionEvent extends AgroEvent {
   List<Object?> get props => [forzarRecuperacion];
 }
 
+final class CambiarUrlApiSyncEvent extends AgroEvent {
+  const CambiarUrlApiSyncEvent(this.url);
+
+  final String url;
+
+  @override
+  List<Object?> get props => [url];
+}
+
+final class SincronizarConServidorEvent extends AgroEvent {
+  const SincronizarConServidorEvent();
+}
+
 final class IniciarProcesamientoMasivoEvent extends AgroEvent {
   const IniciarProcesamientoMasivoEvent({
     this.cantidadTotal = 4000,

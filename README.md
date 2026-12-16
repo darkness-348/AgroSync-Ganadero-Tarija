@@ -30,7 +30,7 @@
 | 🏛️ **Facultad** | Ingenierías |
 | 📘 **Asignatura** | Aplicaciones Móviles I |
 | 👨‍🏫 **Docente** | Ing. Nelson Huanca Victoria |
-| 📝 **Actividad** | Actividades 5 y 6 — Clean Architecture + BD Local + UDF + Active Recall + Concurrencia (Isolates / Streams / Control de Errores) |
+| 📝 **Actividad** | Actividades 5, 6 y 7 — Ecosistema Híbrido Offline-First (SQL Server + ASP.NET Core Web API + Flutter Clean Architecture + UDF + Isolates) |
 
 ### 👥 Equipo de Desarrollo
 
@@ -204,14 +204,42 @@ flutter run -d web-server --web-port 8080 --web-hostname localhost
 
 ---
 
-## ✅ Pruebas automatizadas (17/17 aprobadas)
+## 🌐 Ecosistema Híbrido Offline-First (Actividad 7 — 3 Nodos)
+
+Implementado en la rama `feat/actividad7-ecosistema-hibrido` e integrado en `main`:
+
+- **Nodo 1 — Base de Datos Central en Windows (SQL Server 2025):** Base `AgroSyncTarijaDb`, tabla `Animales` con `PK uniqueidentifier` (UUID global), `PesoActualKg DECIMAL(10,2)`, `UpdatedAtMs BIGINT` (Epoch UTC ms) e `IsDeleted BIT` (Soft Delete).
+- **Nodo 2 — Web API Intermediaria (`backend/AgroSyncApi/`):** ASP.NET Core (.NET 10) + EF Core SQL Server + Swagger UI en `http://localhost:5050/swagger`:
+  - Separación estricta MVC (`Models/AnimalSync.cs`, `DTOs/AnimalSyncDto.cs`, `Repositories/ISyncRepository.cs`, `SyncRepository.cs`, `Controllers/Api/SyncController.cs` sin `DbContext` directo).
+  - `GET /api/sync/pull?since={epochMs}` (incluye `IsDeleted = true` para propagar borrados) y `POST /api/sync/push` en **transacción atómica**, con **idempotencia por UUID** y resolución de conflictos **Last-Write-Wins (LWW)**.
+- **Nodo 3 — Cliente Offline-First (`lib/data/services/sync_engine.dart`):**
+  - Entidad `Animal` con los 5 metadatos (`idAnimal` UUID, `remoteId`, `syncStatus`, `updatedAtMs`, `isDeleted`).
+  - UI reactiva filtrando `isDeleted == false`, con llamadas HTTP estrictamente fuera de `db.transaction()`.
+
+### Cómo levantar los 3 nodos localmente
+
+1. **Encender Web API + SQL Server (`http://localhost:5050/swagger`):**
+   ```bash
+   cd backend/AgroSyncApi
+   dotnet run
+   ```
+2. **Encender Cliente Flutter (`http://localhost:8080` o emulador Android usando `http://10.0.2.2:5050/api/sync`):**
+   ```bash
+   flutter pub get
+   flutter run -d web-server --web-port 8080 --web-hostname localhost
+   ```
+
+---
+
+## ✅ Pruebas automatizadas (18/18 aprobadas)
 
 | ID | Suite | Escenario verificado | Resultado |
 | :--: | :-- | :-- | :--: |
 | CP-01 | `test/sqlite_crud_test.dart` | Create/Read con búsqueda, **cierre y reapertura física del `.db`**, Update y Delete | ✅ Aprobado |
 | CP-02 | `test/widget_test.dart` | Flujo completo UDF + CRUD, validaciones, filtros, recuperación de error y Active Recall (4 tests) | ✅ Aprobado |
 | CP-03 | `test/agro_bloc_test.dart` | `AgroBloc` + UseCases: ciclo UDF inmutable, DI y control de errores (8 tests) | ✅ Aprobado |
-| CP-04 | `test/concurrencia_errores_test.dart` | **Actividad 6:** `Isolate.run` (4.000 registros + aislamiento de corruptos), SQLite `batch` + `Stream` reactivo, `TimeoutException`/`SocketException` + Reintentar, y salida a mitad de carga sin `setState after dispose` (4 tests) | ✅ Aprobado |
+| CP-04 | `test/concurrencia_errores_test.dart` | **Actividad 6:** `Isolate.run` (4.000 registros + corruptos aislados), SQLite `batch` + `Stream`, `TimeoutException`/`SocketException` y `mounted`/`dispose` (4 tests) | ✅ Aprobado |
+| CP-05 | `test/sync_engine_chaos_test.dart` | **Actividad 7 (Laboratorio del Caos):** Offline survival + PUSH/PULL + Idempotencia + Conflicto LWW y Soft Delete sobre SQLite real | ✅ Aprobado |
 
 ---
 

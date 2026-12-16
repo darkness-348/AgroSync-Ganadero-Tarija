@@ -96,6 +96,22 @@ class _FakeReactiveRepository implements AgroRepository {
   }
 
   @override
+  Future<List<Animal>> obtenerPendientesSync() async =>
+      _animales.where((a) => !a.estaSincronizado).toList();
+
+  @override
+  Future<void> confirmarPushExitoso(List<Animal> confirmados) async {}
+
+  @override
+  Future<int> aplicarCambiosPull(List<Animal> remotos) async => 0;
+
+  @override
+  Future<int> obtenerLastSyncMs() async => 0;
+
+  @override
+  Future<void> guardarLastSyncMs(int epochMs) async {}
+
+  @override
   Future<void> cerrar() async {
     if (!_controller.isClosed) {
       await _controller.close();
@@ -244,10 +260,12 @@ void main() {
         await tester.scrollUntilVisible(
           btnCicloVida.hitTestable(),
           200,
-          scrollable: find.descendant(
-            of: find.byType(ListView),
-            matching: find.byType(Scrollable),
-          ),
+          scrollable: find
+              .descendant(
+                of: find.byType(ListView),
+                matching: find.byType(Scrollable),
+              )
+              .first,
         );
         await tester.pumpAndSettle();
         await tester.tap(btnCicloVida);

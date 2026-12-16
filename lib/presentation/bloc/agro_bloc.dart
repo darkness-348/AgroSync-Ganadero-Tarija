@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../core/errors/agro_failure.dart';
 import '../../data/services/lote_masivo_stream_service.dart';
+import '../../data/services/sync_engine.dart';
 import '../../domain/entities/animal.dart';
 import '../../domain/entities/lote_procesamiento.dart';
 import '../../domain/entities/protocolo_recall.dart';
@@ -31,6 +32,7 @@ class AgroBloc extends Bloc<AgroEvent, AgroState> {
     required this.eliminarAnimal,
     required this.sincronizarPendientes,
     required this.loteMasivoService,
+    required this.syncEngine,
     required List<ProtocoloRecall> protocolos,
     this.tiempoLimiteSync = const Duration(seconds: 3),
     this.latenciaSyncNormal = const Duration(milliseconds: 250),
@@ -45,6 +47,8 @@ class AgroBloc extends Bloc<AgroEvent, AgroState> {
     on<EliminarAnimalEvent>(_onEliminarAnimal);
     on<CambiarFalloRedSimuladoEvent>(_onCambiarFalloRedSimulado);
     on<SimularSincronizacionEvent>(_onSimularSincronizacion);
+    on<CambiarUrlApiSyncEvent>(_onCambiarUrlApiSync);
+    on<SincronizarConServidorEvent>(_onSincronizarConServidor);
     on<IniciarProcesamientoMasivoEvent>(_onIniciarProcesamientoMasivo);
     on<ProgresoLoteActualizadoEvent>(_onProgresoLoteActualizado);
     on<ActualizarRespuestaRecallEvent>(_onActualizarRespuestaRecall);
@@ -74,6 +78,7 @@ class AgroBloc extends Bloc<AgroEvent, AgroState> {
   final EliminarAnimalUseCase eliminarAnimal;
   final SincronizarPendientesUseCase sincronizarPendientes;
   final LoteMasivoStreamService loteMasivoService;
+  final SyncEngine syncEngine;
   final List<ProtocoloRecall> _protocolos;
   final Duration tiempoLimiteSync;
   final Duration latenciaSyncNormal;
@@ -238,6 +243,64 @@ class AgroBloc extends Bloc<AgroEvent, AgroState> {
     }
   }
 
+  void _onCambiarUrlApiSync(
+    CambiarUrlApiSyncEvent event,
+    Emitter<AgroState> emit,
+  ) {
+    syncEngine.baseUrl = event.url.trim();
+    emit(state.copyWith(urlApiSync: event.url.trim()));
+  }
+
+  Future<void> _onSincronizarConServidor(
+    SincronizarConServidorEvent event,
+    Emitter<AgroState> emit,
+  ) async {
+    if (state.cargando || state.operacionEnCurso || state.errorCarga != null) {
+      return;
+    }
+
+    emit(
+      state.copyWith(
+        operacionEnCurso: true,
+        mensajeError: null,
+        mensajeExito: null,
+        errorSincronizacion: null,
+      ),
+    );
+
+    try {
+      syncEngine.baseUrl = state.urlApiSync;
+      final resultado = await syncEngine.synchronize();
+      final animales = await obtenerAnimales();
+      emit(
+        state.copyWith(
+          animales: List<Animal>.unmodifiable(animales),
+          operacionEnCurso: false,
+          errorSincronizacion: null,
+          ultimoResultadoSync: resultado,
+          mensajeExito: 'Sync Web API OK: ${resultado.resumenTexto}',
+        ),
+      );
+    } on AgroFailure catch (fallo) {
+      emit(
+        state.copyWith(
+          operacionEnCurso: false,
+          errorSincronizacion: fallo.mensaje,
+          mensajeError: fallo.mensaje,
+        ),
+      );
+    } catch (e) {
+      final msg = 'Error de sincronización con Web API: $e';
+      emit(
+        state.copyWith(
+          operacionEnCurso: false,
+          errorSincronizacion: msg,
+          mensajeError: msg,
+        ),
+      );
+    }
+  }
+
   void _onIniciarProcesamientoMasivo(
     IniciarProcesamientoMasivoEvent event,
     Emitter<AgroState> emit,
@@ -344,6 +407,7 @@ class AgroBloc extends Bloc<AgroEvent, AgroState> {
     await _animalesSub?.cancel();
     await _loteSub?.cancel();
     await loteMasivoService.dispose();
+    syncEngine.dispose();
     return super.close();
   }
 }

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import '../../domain/entities/animal.dart';
 import '../models/animal_model.dart';
 import '../models/hato_model.dart';
 import '../models/predio_model.dart';
@@ -11,7 +12,7 @@ import 'agro_local_datasource.dart';
 import 'datos_semilla_agrosync.dart';
 
 /// Fuente de datos local real en SQLite (Android, iOS, Desktop y Tests).
-/// Incluye transacciones batch para cargas masivas y StreamController broadcast reactivo.
+/// Implementa los 5 metadatos de resiliencia, Soft Delete, transacciones batch y Stream reactivo.
 class SqliteLocalDataSource implements AgroLocalDataSource {
   SqliteLocalDataSource({this.rutaPersonalizadaDb});
 
@@ -37,13 +38,33 @@ class SqliteLocalDataSource implements AgroLocalDataSource {
 
     _db = await openDatabase(
       ruta,
-      version: 1,
+      version: 2,
       onConfigure: (db) async {
         await db.execute('PRAGMA foreign_keys = ON');
       },
       onCreate: (db, version) async {
         await _crearEsquema(db);
         await _sembrarDatosIniciales(db);
+      },
+      onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 2) {
+          await db.execute('ALTER TABLE Animal ADD COLUMN remoteId TEXT');
+          await db.execute(
+            'ALTER TABLE Animal ADD COLUMN syncStatus INTEGER NOT NULL DEFAULT 1',
+          );
+          await db.execute(
+            'ALTER TABLE Animal ADD COLUMN updatedAtMs INTEGER NOT NULL DEFAULT 0',
+          );
+          await db.execute(
+            'ALTER TABLE Animal ADD COLUMN isDeleted INTEGER NOT NULL DEFAULT 0',
+          );
+          await db.execute('''
+            CREATE TABLE IF NOT EXISTS SyncMetadata (
+              clave TEXT PRIMARY KEY,
+              valorInt INTEGER NOT NULL
+            )
+          ''');
+        }
       },
     );
 
@@ -98,15 +119,19 @@ class SqliteLocalDataSource implements AgroLocalDataSource {
     await db.execute('''
       CREATE TABLE Animal (
         idAnimal TEXT PRIMARY KEY,
+        remoteId TEXT,
         idHatoFK TEXT NOT NULL,
-        numeroCaravana TEXT NOT NULL UNIQUE,
+        numeroCaravana TEXT NOT NULL,
         raza TEXT NOT NULL,
         sexo TEXT NOT NULL,
         fechaNacimiento TEXT NOT NULL,
         pesoActualKg REAL NOT NULL,
         estado TEXT NOT NULL DEFAULT 'Activo',
         estadoSync TEXT NOT NULL DEFAULT 'PENDIENTE',
+        syncStatus INTEGER NOT NULL DEFAULT 1,
         fechaActualizacion TEXT NOT NULL,
+        updatedAtMs INTEGER NOT NULL,
+        isDeleted INTEGER NOT NULL DEFAULT 0,
         FOREIGN KEY (idHatoFK) REFERENCES Hato(idHato)
       )
     ''');
@@ -128,6 +153,13 @@ class SqliteLocalDataSource implements AgroLocalDataSource {
         FOREIGN KEY (idUsuarioFK) REFERENCES Usuario(idUsuario)
       )
     ''');
+
+    await db.execute('''
+      CREATE TABLE SyncMetadata (
+        clave TEXT PRIMARY KEY,
+        valorInt INTEGER NOT NULL
+      )
+    ''');
   }
 
   Future<void> _sembrarDatosIniciales(Database db) async {
@@ -144,6 +176,7 @@ class SqliteLocalDataSource implements AgroLocalDataSource {
       for (final animal in DatosSemillaAgroSync.animalesIniciales()) {
         batch.insert('Animal', animal.toMap());
       }
+      batch.insert('SyncMetadata', {'clave': 'lastSyncMs', 'valorInt': 0});
       await batch.commit(noResult: true);
     });
   }
@@ -177,7 +210,7 @@ class SqliteLocalDataSource implements AgroLocalDataSource {
     String? estadoSync,
   }) async {
     final db = await _obtenerDb();
-    final condiciones = <String>[];
+    final condiciones = <String>['isDeleted = 0'];
     final argumentos = <Object?>[];
 
     if (consulta != null && consulta.trim().isNotEmpty) {
@@ -193,9 +226,9 @@ class SqliteLocalDataSource implements AgroLocalDataSource {
 
     final filas = await db.query(
       'Animal',
-      where: condiciones.isEmpty ? null : condiciones.join(' AND '),
+      where: condiciones.join(' AND '),
       whereArgs: argumentos.isEmpty ? null : argumentos,
-      orderBy: 'fechaActualizacion DESC, numeroCaravana ASC',
+      orderBy: 'updatedAtMs DESC, numeroCaravana ASC',
     );
 
     return filas.map(AnimalModel.fromMap).toList();
@@ -204,10 +237,26 @@ class SqliteLocalDataSource implements AgroLocalDataSource {
   @override
   Future<AnimalModel> crearAnimal(AnimalModel animal) async {
     final db = await _obtenerDb();
+    final duplicada = await db.query(
+      'Animal',
+      where: 'LOWER(numeroCaravana) = ? AND isDeleted = 0',
+      whereArgs: [animal.numeroCaravana.trim().toLowerCase()],
+      limit: 1,
+    );
+    if (duplicada.isNotEmpty) {
+      throw StateError(
+        'Ya existe un bovino activo con la caravana "${animal.numeroCaravana}".',
+      );
+    }
+
+    final ahora = DateTime.now().toUtc();
     final registro = AnimalModel.fromEntity(
       animal.copyWith(
         estadoSync: 'PENDIENTE',
-        fechaActualizacion: DateTime.now(),
+        syncStatus: SyncStatus.pendingInsert,
+        fechaActualizacion: ahora.toLocal(),
+        updatedAtMs: ahora.millisecondsSinceEpoch,
+        isDeleted: false,
       ),
     );
     await db.insert(
@@ -224,6 +273,7 @@ class SqliteLocalDataSource implements AgroLocalDataSource {
     if (animales.isEmpty) return 0;
     final db = await _obtenerDb();
     var insertados = 0;
+    final ahora = DateTime.now().toUtc();
 
     await db.transaction((txn) async {
       final batch = txn.batch();
@@ -231,7 +281,10 @@ class SqliteLocalDataSource implements AgroLocalDataSource {
         final registro = AnimalModel.fromEntity(
           animal.copyWith(
             estadoSync: 'PENDIENTE',
-            fechaActualizacion: DateTime.now(),
+            syncStatus: SyncStatus.pendingInsert,
+            fechaActualizacion: ahora.toLocal(),
+            updatedAtMs: ahora.millisecondsSinceEpoch,
+            isDeleted: false,
           ),
         );
         batch.insert(
@@ -251,20 +304,41 @@ class SqliteLocalDataSource implements AgroLocalDataSource {
   @override
   Future<AnimalModel> actualizarAnimal(AnimalModel animal) async {
     final db = await _obtenerDb();
-    final actualizado = AnimalModel.fromEntity(
-      animal.copyWith(fechaActualizacion: DateTime.now()),
+    final existentes = await db.query(
+      'Animal',
+      where: 'idAnimal = ?',
+      whereArgs: [animal.idAnimal],
+      limit: 1,
     );
-    final afectados = await db.update(
+    if (existentes.isEmpty) {
+      throw StateError(
+        'No se encontró el animal con ID ${animal.idAnimal}.',
+      );
+    }
+
+    final actual = AnimalModel.fromMap(existentes.first);
+    final nuevoSyncStatus = actual.syncStatus == SyncStatus.pendingInsert
+        ? SyncStatus.pendingInsert
+        : SyncStatus.pendingUpdate;
+    final ahora = DateTime.now().toUtc();
+
+    final actualizado = AnimalModel.fromEntity(
+      animal.copyWith(
+        estadoSync: 'PENDIENTE',
+        syncStatus: nuevoSyncStatus,
+        remoteId: actual.remoteId,
+        fechaActualizacion: ahora.toLocal(),
+        updatedAtMs: ahora.millisecondsSinceEpoch,
+        isDeleted: false,
+      ),
+    );
+
+    await db.update(
       'Animal',
       actualizado.toMap(),
       where: 'idAnimal = ?',
       whereArgs: [actualizado.idAnimal],
     );
-    if (afectados == 0) {
-      throw StateError(
-        'No se encontró el animal con ID ${actualizado.idAnimal}.',
-      );
-    }
     await _emitirSnapshotActual();
     return actualizado;
   }
@@ -272,31 +346,178 @@ class SqliteLocalDataSource implements AgroLocalDataSource {
   @override
   Future<void> eliminarAnimal(String idAnimal) async {
     final db = await _obtenerDb();
-    await db.delete(
+    final filas = await db.query(
       'Animal',
       where: 'idAnimal = ?',
       whereArgs: [idAnimal],
+      limit: 1,
     );
+    if (filas.isEmpty) return;
+
+    final existente = AnimalModel.fromMap(filas.first);
+    if (existente.syncStatus == SyncStatus.pendingInsert &&
+        existente.remoteId == null) {
+      await db.delete('Animal', where: 'idAnimal = ?', whereArgs: [idAnimal]);
+    } else {
+      // Soft Delete (borrado lógico) para propagar eliminación al servidor Windows
+      final ahora = DateTime.now().toUtc();
+      await db.update(
+        'Animal',
+        {
+          'isDeleted': 1,
+          'syncStatus': SyncStatus.pendingDelete.index,
+          'estadoSync': 'PENDIENTE',
+          'updatedAtMs': ahora.millisecondsSinceEpoch,
+          'fechaActualizacion': ahora.toLocal().toIso8601String(),
+        },
+        where: 'idAnimal = ?',
+        whereArgs: [idAnimal],
+      );
+    }
     await _emitirSnapshotActual();
   }
 
   @override
   Future<int> sincronizarPendientes() async {
     final db = await _obtenerDb();
-    final ahora = DateTime.now().toIso8601String();
+    final ahora = DateTime.now().toUtc();
     final actualizados = await db.update(
       'Animal',
       {
         'estadoSync': 'SINCRONIZADO',
-        'fechaActualizacion': ahora,
+        'syncStatus': SyncStatus.synced.index,
+        'fechaActualizacion': ahora.toLocal().toIso8601String(),
       },
-      where: 'estadoSync = ?',
+      where: 'estadoSync = ? AND isDeleted = 0',
       whereArgs: ['PENDIENTE'],
     );
     if (actualizados > 0) {
       await _emitirSnapshotActual();
     }
     return actualizados;
+  }
+
+  @override
+  Future<List<AnimalModel>> obtenerPendientesSync() async {
+    final db = await _obtenerDb();
+    final filas = await db.query(
+      'Animal',
+      where: 'syncStatus != ?',
+      whereArgs: [SyncStatus.synced.index],
+    );
+    return filas.map(AnimalModel.fromMap).toList();
+  }
+
+  @override
+  Future<void> confirmarPushExitoso(List<AnimalModel> confirmados) async {
+    if (confirmados.isEmpty) return;
+    final db = await _obtenerDb();
+
+    await db.transaction((txn) async {
+      for (final item in confirmados) {
+        if (item.isDeleted) {
+          await txn.delete(
+            'Animal',
+            where: 'idAnimal = ?',
+            whereArgs: [item.idAnimal],
+          );
+        } else {
+          await txn.update(
+            'Animal',
+            {
+              'remoteId': item.idAnimal,
+              'syncStatus': SyncStatus.synced.index,
+              'estadoSync': 'SINCRONIZADO',
+            },
+            where: 'idAnimal = ?',
+            whereArgs: [item.idAnimal],
+          );
+        }
+      }
+    });
+
+    await _emitirSnapshotActual();
+  }
+
+  @override
+  Future<int> aplicarCambiosPull(List<AnimalModel> remotos) async {
+    if (remotos.isEmpty) return 0;
+    final db = await _obtenerDb();
+    var aplicados = 0;
+
+    final hatos = await obtenerHatos();
+    final hatoDefault = hatos.isNotEmpty ? hatos.first.idHato : 'hato-norte-01';
+    final idsHatosValidos = hatos.map((h) => h.idHato).toSet();
+
+    await db.transaction((txn) async {
+      for (final remoto in remotos) {
+        final filas = await txn.query(
+          'Animal',
+          where: 'idAnimal = ?',
+          whereArgs: [remoto.idAnimal],
+          limit: 1,
+        );
+        final local = filas.isEmpty ? null : AnimalModel.fromMap(filas.first);
+
+        if (remoto.isDeleted) {
+          if (local != null) {
+            await txn.delete(
+              'Animal',
+              where: 'idAnimal = ?',
+              whereArgs: [remoto.idAnimal],
+            );
+            aplicados++;
+          }
+        } else if (local == null ||
+            local.syncStatus == SyncStatus.synced ||
+            remoto.updatedAtMs > local.updatedAtMs) {
+          final idHatoSeguro = idsHatosValidos.contains(remoto.idHatoFK)
+              ? remoto.idHatoFK
+              : hatoDefault;
+          final registro = AnimalModel.fromEntity(
+            remoto.copyWith(
+              idHatoFK: idHatoSeguro,
+              remoteId: remoto.idAnimal,
+              syncStatus: SyncStatus.synced,
+              estadoSync: 'SINCRONIZADO',
+              isDeleted: false,
+            ),
+          );
+          await txn.insert(
+            'Animal',
+            registro.toMap(),
+            conflictAlgorithm: ConflictAlgorithm.replace,
+          );
+          aplicados++;
+        }
+      }
+    });
+
+    await _emitirSnapshotActual();
+    return aplicados;
+  }
+
+  @override
+  Future<int> obtenerLastSyncMs() async {
+    final db = await _obtenerDb();
+    final filas = await db.query(
+      'SyncMetadata',
+      where: 'clave = ?',
+      whereArgs: ['lastSyncMs'],
+      limit: 1,
+    );
+    if (filas.isEmpty) return 0;
+    return (filas.first['valorInt'] as num).toInt();
+  }
+
+  @override
+  Future<void> guardarLastSyncMs(int epochMs) async {
+    final db = await _obtenerDb();
+    await db.insert(
+      'SyncMetadata',
+      {'clave': 'lastSyncMs', 'valorInt': epochMs},
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
   }
 
   @override

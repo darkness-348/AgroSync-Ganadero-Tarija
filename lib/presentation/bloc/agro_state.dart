@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:equatable/equatable.dart';
 
+import '../../data/services/sync_engine.dart';
 import '../../domain/entities/animal.dart';
 import '../../domain/entities/hato.dart';
 import '../../domain/entities/lote_procesamiento.dart';
@@ -139,6 +140,8 @@ class AgroState extends Equatable {
     this.falloRedSimulado = TipoFalloRedSimulado.ninguno,
     this.errorSincronizacion,
     this.progresoLote = const ProgresoLoteMasivo.inactivo(),
+    this.urlApiSync = 'http://localhost:5050/api/sync',
+    this.ultimoResultadoSync,
   });
 
   factory AgroState.inicial([
@@ -171,6 +174,8 @@ class AgroState extends Equatable {
   final TipoFalloRedSimulado falloRedSimulado;
   final String? errorSincronizacion;
   final ProgresoLoteMasivo progresoLote;
+  final String urlApiSync;
+  final ResultadoSyncHibrida? ultimoResultadoSync;
 
   List<Animal> get animalesVisibles {
     final consulta = consultaBusqueda.trim().toLowerCase();
@@ -223,6 +228,8 @@ class AgroState extends Equatable {
     TipoFalloRedSimulado? falloRedSimulado,
     Object? errorSincronizacion = _sinCambio,
     ProgresoLoteMasivo? progresoLote,
+    String? urlApiSync,
+    Object? ultimoResultadoSync = _sinCambio,
   }) {
     return AgroState(
       cargando: cargando ?? this.cargando,
@@ -249,6 +256,10 @@ class AgroState extends Equatable {
           ? this.errorSincronizacion
           : errorSincronizacion as String?,
       progresoLote: progresoLote ?? this.progresoLote,
+      urlApiSync: urlApiSync ?? this.urlApiSync,
+      ultimoResultadoSync: identical(ultimoResultadoSync, _sinCambio)
+          ? this.ultimoResultadoSync
+          : ultimoResultadoSync as ResultadoSyncHibrida?,
     );
   }
 
@@ -268,6 +279,8 @@ class AgroState extends Equatable {
         falloRedSimulado,
         errorSincronizacion,
         progresoLote,
+        urlApiSync,
+        ultimoResultadoSync,
       ];
 }
 

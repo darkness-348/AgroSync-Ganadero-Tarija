@@ -72,14 +72,14 @@ class _HomeShellState extends State<HomeShell> {
               BlocBuilder<AgroBloc, AgroState>(
                 builder: (context, state) => IconButton(
                   key: const Key('btn_simular_sync'),
-                  tooltip: 'Simular sincronización',
+                  tooltip: 'Sincronizar PUSH/PULL con Web API (.NET)',
                   onPressed:
                       state.cargando ||
                           state.operacionEnCurso ||
                           state.errorCarga != null
                       ? null
                       : () => context.read<AgroBloc>().add(
-                          const SimularSincronizacionEvent(),
+                          const SincronizarConServidorEvent(),
                         ),
                   icon: const Icon(Icons.cloud_sync_outlined),
                 ),

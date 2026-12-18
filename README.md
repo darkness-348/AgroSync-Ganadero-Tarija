@@ -256,6 +256,23 @@ Implementado en la rama `feat/flutter-concurrencia-errores` e integrado en `main
 
 ---
 
+## 📦 Empaquetado, Firma Digital y Distribución Release (Actividad 9)
+
+Implementado en la rama `feat/actividad9-empaquetado-release` e integrado en `main`:
+
+- **Identidad y Versionado:** `applicationId = "bo.edu.upds.agrosync.tarija"`, nombre comercial `AgroSync Tarija`, `version: 1.0.0+1`, `minSdk = 24`.
+- **Firma Digital Segura (RSA 2048, validez 10.000 días ≈ 27 años):** `signingConfigs.release` en `android/app/build.gradle.kts` leyendo `android/key.properties` (excluido junto a `*.jks` y `*.keystore` en `.gitignore`; **ninguna clave privada existe en GitHub**).
+- **Optimización R8:** `isMinifyEnabled = true`, `isShrinkResources = true` y `android/app/proguard-rules.pro` protegiendo Flutter y `sqflite`.
+
+| Artefacto compilado | Tamaño | Reducción vs. Debug |
+| :-- | :--: | :--: |
+| `app-debug.apk` (Debug sin R8) | **156.94 MB** | — |
+| `app-release.apk` (Universal Release firmado + R8) | **54.88 MB** | **-65.0%** |
+| `app-arm64-v8a-release.apk` (Split-per-ABI + R8) | **18.95 MB** | **-87.9%** |
+| `app-armeabi-v7a-release.apk` (Split-per-ABI + R8) | **16.82 MB** | **-89.3%** |
+
+---
+
 ## 🗺️ Hoja de ruta
 
 - [ ] 🔄 Sincronización HTTP real con backend remoto

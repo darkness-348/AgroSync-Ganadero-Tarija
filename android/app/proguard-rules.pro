@@ -1,4 +1,4 @@
-# Reglas R8 / ProGuard para AgroSync Ganadero Tarija (Actividad 9)
+# Reglas R8 / ProGuard para AgroSync Ganadero Tarija (SQLite, Cámara, PDF/Printing y Share)
 -keep class io.flutter.app.** { *; }
 -keep class io.flutter.plugin.** { *; }
 -keep class io.flutter.util.** { *; }
@@ -6,4 +6,6 @@
 -keep class io.flutter.** { *; }
 -keep class io.flutter.plugins.** { *; }
 -keep class com.tekartik.sqflite.** { *; }
+-keep class net.nfet.flutter.printing.** { *; }
+-keep class dev.fluttercommunity.plus.share.** { *; }
 -dontwarn io.flutter.embedding.**

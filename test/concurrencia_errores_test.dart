@@ -5,6 +5,7 @@ import 'package:agrosync_ganadero_tarija/core/di/injection_container.dart';
 import 'package:agrosync_ganadero_tarija/data/datasources/datos_semilla_agrosync.dart';
 import 'package:agrosync_ganadero_tarija/data/datasources/sqlite_local_datasource.dart';
 import 'package:agrosync_ganadero_tarija/data/repositories/agro_repository_impl.dart';
+import 'package:agrosync_ganadero_tarija/data/services/autenticacion_local_service.dart';
 import 'package:agrosync_ganadero_tarija/data/services/lote_masivo_stream_service.dart';
 import 'package:agrosync_ganadero_tarija/data/services/procesador_lote_isolate.dart';
 import 'package:agrosync_ganadero_tarija/domain/entities/animal.dart';
@@ -262,7 +263,12 @@ void main() {
         final repo = _FakeReactiveRepository();
         addTearDown(repo.cerrar);
 
-        await tester.pumpWidget(AgroSyncApp(repository: repo));
+        await tester.pumpWidget(
+          AgroSyncApp(
+            repository: repo,
+            usuarioInicial: AutenticacionLocalService.adminDemo,
+          ),
+        );
         await tester.pumpAndSettle();
 
         await tester.tap(find.byKey(const Key('tab_concurrencia')));

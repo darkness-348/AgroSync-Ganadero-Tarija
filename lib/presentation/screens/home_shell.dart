@@ -1,16 +1,26 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/services/autenticacion_local_service.dart';
+import '../../domain/entities/usuario_sesion.dart';
 import '../bloc/agro_bloc.dart';
 import '../bloc/agro_event.dart';
 import '../bloc/agro_state.dart';
 import 'active_recall_screen.dart';
 import 'animales_screen.dart';
 import 'concurrencia_errores_screen.dart';
+import 'dashboard_reportes_screen.dart';
 
-/// Contenedor principal con navegación adaptativa entre Hato (BD Local CRUD) y Protocolos (Active Recall).
+/// Contenedor principal con navegación adaptativa (móvil/tablet/web) y control de roles.
 class HomeShell extends StatefulWidget {
-  const HomeShell({super.key});
+  const HomeShell({
+    super.key,
+    this.usuario = AutenticacionLocalService.adminDemo,
+    this.onCerrarSesion,
+  });
+
+  final UsuarioSesion usuario;
+  final VoidCallback? onCerrarSesion;
 
   @override
   State<HomeShell> createState() => _HomeShellState();
@@ -20,9 +30,32 @@ class _HomeShellState extends State<HomeShell> {
   int _indiceTab = 0;
 
   @override
+  void didUpdateWidget(covariant HomeShell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final maxTabs = widget.usuario.puedeAccederConcurrenciaAdmin ? 4 : 3;
+    if (_indiceTab >= maxTabs) {
+      _indiceTab = 0;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final escritorio = MediaQuery.sizeOf(context).width >= 1000;
     final esquema = Theme.of(context).colorScheme;
+    final esAdmin = widget.usuario.esAdministrador;
+
+    final pantallas = <Widget>[
+      AnimalesScreen(
+        puedeEliminar: widget.usuario.puedeEliminar,
+        puedeExportar: widget.usuario.puedeExportarReportes,
+      ),
+      DashboardReportesScreen(usuario: widget.usuario),
+      const ActiveRecallScreen(),
+      if (esAdmin) const ConcurrenciaErroresScreen(),
+    ];
+
+    final indiceSeguro = _indiceTab.clamp(0, pantallas.length - 1);
+
     return BlocListener<AgroBloc, AgroState>(
       listenWhen: (anterior, actual) =>
           (actual.mensajeError != null &&
@@ -65,10 +98,30 @@ class _HomeShellState extends State<HomeShell> {
         appBar: AppBar(
           title: const Text(
             'AgroSync Ganadero Tarija',
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
           ),
           actions: [
-            if (_indiceTab == 0)
+            Padding(
+              padding: const EdgeInsets.only(right: 4),
+              child: Chip(
+                key: const Key('chip_rol_activo'),
+                visualDensity: VisualDensity.compact,
+                avatar: Icon(
+                  esAdmin
+                      ? Icons.admin_panel_settings_outlined
+                      : Icons.badge_outlined,
+                  size: 16,
+                ),
+                label: Text(
+                  esAdmin ? 'Admin' : 'Operario',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+            if (indiceSeguro == 0)
               BlocBuilder<AgroBloc, AgroState>(
                 builder: (context, state) => IconButton(
                   key: const Key('btn_simular_sync'),
@@ -84,6 +137,13 @@ class _HomeShellState extends State<HomeShell> {
                   icon: const Icon(Icons.cloud_sync_outlined),
                 ),
               ),
+            if (widget.onCerrarSesion != null)
+              IconButton(
+                key: const Key('btn_cerrar_sesion'),
+                tooltip: 'Cerrar sesión / Cambiar rol',
+                onPressed: widget.onCerrarSesion,
+                icon: const Icon(Icons.logout_rounded),
+              ),
           ],
         ),
         body: SafeArea(
@@ -91,39 +151,38 @@ class _HomeShellState extends State<HomeShell> {
             children: [
               if (escritorio) ...[
                 NavigationRail(
-                  selectedIndex: _indiceTab,
+                  selectedIndex: indiceSeguro,
                   labelType: NavigationRailLabelType.all,
                   onDestinationSelected: (indice) =>
                       setState(() => _indiceTab = indice),
-                  destinations: const [
-                    NavigationRailDestination(
+                  destinations: [
+                    const NavigationRailDestination(
                       icon: Icon(Icons.agriculture_outlined),
                       selectedIcon: Icon(Icons.agriculture_rounded),
                       label: Text('Hato'),
                     ),
-                    NavigationRailDestination(
+                    const NavigationRailDestination(
+                      icon: Icon(Icons.bar_chart_outlined),
+                      selectedIcon: Icon(Icons.bar_chart_rounded),
+                      label: Text('Dashboard'),
+                    ),
+                    const NavigationRailDestination(
                       icon: Icon(Icons.psychology_alt_outlined),
                       selectedIcon: Icon(Icons.psychology_alt_rounded),
                       label: Text('Active Recall'),
                     ),
-                    NavigationRailDestination(
-                      icon: Icon(Icons.speed_outlined),
-                      selectedIcon: Icon(Icons.speed_rounded),
-                      label: Text('Concurrencia'),
-                    ),
+                    if (esAdmin)
+                      const NavigationRailDestination(
+                        icon: Icon(Icons.speed_outlined),
+                        selectedIcon: Icon(Icons.speed_rounded),
+                        label: Text('Concurrencia'),
+                      ),
                   ],
                 ),
                 const VerticalDivider(width: 1),
               ],
               Expanded(
-                child: IndexedStack(
-                  index: _indiceTab,
-                  children: const [
-                    AnimalesScreen(),
-                    ActiveRecallScreen(),
-                    ConcurrenciaErroresScreen(),
-                  ],
-                ),
+                child: IndexedStack(index: indiceSeguro, children: pantallas),
               ),
             ],
           ),
@@ -131,28 +190,35 @@ class _HomeShellState extends State<HomeShell> {
         bottomNavigationBar: escritorio
             ? null
             : NavigationBar(
-                selectedIndex: _indiceTab,
+                selectedIndex: indiceSeguro,
                 onDestinationSelected: (indice) =>
                     setState(() => _indiceTab = indice),
-                destinations: const [
-                  NavigationDestination(
+                destinations: [
+                  const NavigationDestination(
                     key: Key('tab_hato_crud'),
                     icon: Icon(Icons.agriculture_outlined),
                     selectedIcon: Icon(Icons.agriculture_rounded),
                     label: 'Hato',
                   ),
-                  NavigationDestination(
+                  const NavigationDestination(
+                    key: Key('tab_dashboard'),
+                    icon: Icon(Icons.bar_chart_outlined),
+                    selectedIcon: Icon(Icons.bar_chart_rounded),
+                    label: 'Dashboard',
+                  ),
+                  const NavigationDestination(
                     key: Key('tab_active_recall'),
                     icon: Icon(Icons.psychology_alt_outlined),
                     selectedIcon: Icon(Icons.psychology_alt_rounded),
-                    label: 'Active Recall',
+                    label: 'Recall',
                   ),
-                  NavigationDestination(
-                    key: Key('tab_concurrencia'),
-                    icon: Icon(Icons.speed_outlined),
-                    selectedIcon: Icon(Icons.speed_rounded),
-                    label: 'Concurrencia',
-                  ),
+                  if (esAdmin)
+                    const NavigationDestination(
+                      key: Key('tab_concurrencia'),
+                      icon: Icon(Icons.speed_outlined),
+                      selectedIcon: Icon(Icons.speed_rounded),
+                      label: 'Sync/Lab',
+                    ),
                 ],
               ),
       ),

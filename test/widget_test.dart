@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:agrosync_ganadero_tarija/data/datasources/datos_semilla_agrosync.dart';
+import 'package:agrosync_ganadero_tarija/data/services/autenticacion_local_service.dart';
 import 'package:agrosync_ganadero_tarija/domain/entities/animal.dart';
 import 'package:agrosync_ganadero_tarija/domain/entities/hato.dart';
 import 'package:agrosync_ganadero_tarija/domain/entities/predio.dart';
@@ -151,7 +152,12 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     final repository = _FakeAgroRepository();
-    await tester.pumpWidget(AgroSyncApp(repository: repository));
+    await tester.pumpWidget(
+      AgroSyncApp(
+        repository: repository,
+        usuarioInicial: AutenticacionLocalService.adminDemo,
+      ),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('Caravana TJ-001'), findsOneWidget);
@@ -237,7 +243,12 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
-      await tester.pumpWidget(AgroSyncApp(repository: _FakeAgroRepository()));
+      await tester.pumpWidget(
+        AgroSyncApp(
+          repository: _FakeAgroRepository(),
+          usuarioInicial: AutenticacionLocalService.adminDemo,
+        ),
+      );
       await tester.pumpAndSettle();
 
       expect(find.byType(NavigationRail), findsOneWidget);
@@ -269,6 +280,7 @@ void main() {
     await tester.pumpWidget(
       AgroSyncApp(
         repository: _FakeAgroRepository(fallosDeCarga: 1, vacio: true),
+        usuarioInicial: AutenticacionLocalService.adminDemo,
       ),
     );
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
@@ -301,7 +313,12 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
 
       final repository = _FakeAgroRepository();
-      await tester.pumpWidget(AgroSyncApp(repository: repository));
+      await tester.pumpWidget(
+      AgroSyncApp(
+        repository: repository,
+        usuarioInicial: AutenticacionLocalService.adminDemo,
+      ),
+    );
       await tester.pumpAndSettle();
 
       await tester.tap(find.byKey(const Key('tab_active_recall')));

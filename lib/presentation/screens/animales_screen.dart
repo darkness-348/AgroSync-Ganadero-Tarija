@@ -13,7 +13,14 @@ import 'historial_peso_screen.dart';
 /// Pantalla CRUD del Hato construida con UI Declarativa (UI = f(AgroState)) y UDF estricto.
 /// Nunca toca la BD directamente: solo despacha eventos hacia AgroBloc.
 class AnimalesScreen extends StatefulWidget {
-  const AnimalesScreen({super.key});
+  const AnimalesScreen({
+    super.key,
+    this.puedeEliminar = true,
+    this.puedeExportar = true,
+  });
+
+  final bool puedeEliminar;
+  final bool puedeExportar;
 
   @override
   State<AnimalesScreen> createState() => _AnimalesScreenState();
@@ -200,8 +207,12 @@ class _AnimalesScreenState extends State<AnimalesScreen> {
                                     children: [
                                       PopupMenuButton<String>(
                                         key: const Key('btn_exportar'),
-                                        enabled: visibles.isNotEmpty,
-                                        tooltip: 'Exportar inventario',
+                                        enabled:
+                                            visibles.isNotEmpty &&
+                                            widget.puedeExportar,
+                                        tooltip: widget.puedeExportar
+                                            ? 'Exportar inventario'
+                                            : 'Solo Administrador puede exportar',
                                         onSelected: (formato) =>
                                             _exportar(context, state, formato),
                                         itemBuilder: (context) => [
@@ -435,7 +446,9 @@ class _AnimalesScreenState extends State<AnimalesScreen> {
                                         state,
                                         existente: animal,
                                       ),
-                                onEliminar: state.operacionEnCurso
+                                onEliminar:
+                                    state.operacionEnCurso ||
+                                        !widget.puedeEliminar
                                     ? null
                                     : () => _confirmarEliminacion(
                                         context,

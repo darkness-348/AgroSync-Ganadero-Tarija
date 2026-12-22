@@ -8,6 +8,7 @@ import '../../domain/entities/animal.dart';
 import '../models/animal_model.dart';
 import '../models/hato_model.dart';
 import '../models/predio_model.dart';
+import '../models/registro_peso_model.dart';
 import 'agro_local_datasource.dart';
 import 'datos_semilla_agrosync.dart';
 
@@ -38,7 +39,7 @@ class SqliteLocalDataSource implements AgroLocalDataSource {
 
     _db = await openDatabase(
       ruta,
-      version: 3,
+      version: 4,
       onConfigure: (db) async {
         await db.execute('PRAGMA foreign_keys = ON');
       },
@@ -67,6 +68,19 @@ class SqliteLocalDataSource implements AgroLocalDataSource {
         }
         if (oldVersion < 3) {
           await db.execute('ALTER TABLE Animal ADD COLUMN fotoPath TEXT');
+        }
+        if (oldVersion < 4) {
+          await db.execute('ALTER TABLE Animal ADD COLUMN notas TEXT');
+          await db.execute('''
+            CREATE TABLE IF NOT EXISTS RegistroPeso (
+              idRegistro TEXT PRIMARY KEY,
+              idAnimalFK TEXT NOT NULL,
+              fecha TEXT NOT NULL,
+              pesoKg REAL NOT NULL,
+              fechaActualizacion TEXT NOT NULL,
+              FOREIGN KEY (idAnimalFK) REFERENCES Animal(idAnimal) ON DELETE CASCADE
+            )
+          ''');
         }
       },
     );
@@ -136,7 +150,19 @@ class SqliteLocalDataSource implements AgroLocalDataSource {
         updatedAtMs INTEGER NOT NULL,
         isDeleted INTEGER NOT NULL DEFAULT 0,
         fotoPath TEXT,
+        notas TEXT,
         FOREIGN KEY (idHatoFK) REFERENCES Hato(idHato)
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE RegistroPeso (
+        idRegistro TEXT PRIMARY KEY,
+        idAnimalFK TEXT NOT NULL,
+        fecha TEXT NOT NULL,
+        pesoKg REAL NOT NULL,
+        fechaActualizacion TEXT NOT NULL,
+        FOREIGN KEY (idAnimalFK) REFERENCES Animal(idAnimal) ON DELETE CASCADE
       )
     ''');
 
@@ -533,5 +559,38 @@ class SqliteLocalDataSource implements AgroLocalDataSource {
       await _db!.close();
     }
     _db = null;
+  }
+
+  @override
+  Future<List<RegistroPesoModel>> obtenerHistorialPeso(
+    String idAnimalFK,
+  ) async {
+    final db = await _obtenerDb();
+    final filas = await db.query(
+      'RegistroPeso',
+      where: 'idAnimalFK = ?',
+      whereArgs: [idAnimalFK],
+      orderBy: 'fecha ASC',
+    );
+    return filas.map(RegistroPesoModel.fromMap).toList();
+  }
+
+  @override
+  Future<RegistroPesoModel> agregarRegistroPeso(
+    RegistroPesoModel registro,
+  ) async {
+    final db = await _obtenerDb();
+    await db.insert('RegistroPeso', registro.toMap());
+    return registro;
+  }
+
+  @override
+  Future<void> eliminarRegistroPeso(String idRegistro) async {
+    final db = await _obtenerDb();
+    await db.delete(
+      'RegistroPeso',
+      where: 'idRegistro = ?',
+      whereArgs: [idRegistro],
+    );
   }
 }

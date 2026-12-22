@@ -38,6 +38,7 @@ class _AnimalFormDialogState extends State<AnimalFormDialog> {
   late final TextEditingController _caravanaCtrl;
   late final TextEditingController _razaCtrl;
   late final TextEditingController _pesoCtrl;
+  late final TextEditingController _notasCtrl;
 
   String? _idHatoSeleccionado;
   late String _sexoSeleccionado;
@@ -65,6 +66,7 @@ class _AnimalFormDialogState extends State<AnimalFormDialog> {
     _pesoCtrl = TextEditingController(
       text: existente?.pesoActualKg.toString() ?? '',
     );
+    _notasCtrl = TextEditingController(text: existente?.notas ?? '');
     final idHato = existente?.idHatoFK;
     _idHatoSeleccionado = widget.hatos.any((hato) => hato.idHato == idHato)
         ? idHato
@@ -106,6 +108,7 @@ class _AnimalFormDialogState extends State<AnimalFormDialog> {
     _caravanaCtrl.dispose();
     _razaCtrl.dispose();
     _pesoCtrl.dispose();
+    _notasCtrl.dispose();
     super.dispose();
   }
 
@@ -128,6 +131,7 @@ class _AnimalFormDialogState extends State<AnimalFormDialog> {
       estadoSync: 'PENDIENTE',
       fechaActualizacion: DateTime.now(),
       fotoPath: _fotoPath,
+      notas: _notasCtrl.text.trim().isEmpty ? null : _notasCtrl.text.trim(),
     );
 
     Navigator.of(context).pop(resultado);
@@ -414,6 +418,21 @@ class _AnimalFormDialogState extends State<AnimalFormDialog> {
                       campo.didChange(fecha);
                     },
                   ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                key: const Key('campo_notas'),
+                controller: _notasCtrl,
+                minLines: 2,
+                maxLines: 4,
+                maxLength: 500,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(
+                  labelText: 'Notas / observaciones (opcional)',
+                  hintText: 'Ej. Vacuna aftosa aplicada 10/12/2026, cojera leve pata trasera izquierda',
+                  border: OutlineInputBorder(),
+                  alignLabelWithHint: true,
                 ),
               ),
             ],

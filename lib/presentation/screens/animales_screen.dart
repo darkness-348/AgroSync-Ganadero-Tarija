@@ -1,12 +1,14 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/export/exportador_animales.dart';
 import '../../domain/entities/animal.dart';
 import '../bloc/agro_bloc.dart';
 import '../bloc/agro_event.dart';
 import '../bloc/agro_state.dart';
 import '../widgets/animal_card.dart';
 import '../widgets/animal_form_dialog.dart';
+import 'historial_peso_screen.dart';
 
 /// Pantalla CRUD del Hato construida con UI Declarativa (UI = f(AgroState)) y UDF estricto.
 /// Nunca toca la BD directamente: solo despacha eventos hacia AgroBloc.
@@ -91,6 +93,34 @@ class _AnimalesScreenState extends State<AnimalesScreen> {
     }
   }
 
+  Future<void> _exportar(
+    BuildContext context,
+    AgroState state,
+    String formato,
+  ) async {
+    final mensajeria = ScaffoldMessenger.of(context);
+    String nombreHato(Animal animal) =>
+        state.hatoPorId(animal.idHatoFK)?.nombre ?? 'Sin asignar';
+
+    try {
+      if (formato == 'pdf') {
+        await ExportadorAnimales.exportarPdf(
+          state.animalesVisibles,
+          nombreHato,
+        );
+      } else {
+        await ExportadorAnimales.exportarCsv(
+          state.animalesVisibles,
+          nombreHato,
+        );
+      }
+    } catch (error) {
+      mensajeria.showSnackBar(
+        SnackBar(content: Text('No se pudo exportar: $error')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return BlocBuilder<AgroBloc, AgroState>(
@@ -162,16 +192,54 @@ class _AnimalesScreenState extends State<AnimalesScreen> {
                                       fontWeight: FontWeight.w800,
                                     ),
                                   ),
-                                  FilledButton.icon(
-                                    key: const Key('fab_nuevo_animal'),
-                                    onPressed:
-                                        state.hatos.isEmpty ||
-                                            state.operacionEnCurso
-                                        ? null
-                                        : () =>
-                                              _abrirFormulario(context, state),
-                                    icon: const Icon(Icons.add),
-                                    label: const Text('Nuevo animal'),
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 8,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
+                                    children: [
+                                      PopupMenuButton<String>(
+                                        key: const Key('btn_exportar'),
+                                        enabled: visibles.isNotEmpty,
+                                        tooltip: 'Exportar inventario',
+                                        onSelected: (formato) =>
+                                            _exportar(context, state, formato),
+                                        itemBuilder: (context) => [
+                                          PopupMenuItem(
+                                            value: 'pdf',
+                                            child: Text('Exportar a PDF'),
+                                          ),
+                                          PopupMenuItem(
+                                            value: 'csv',
+                                            child: Text(
+                                              'Exportar a CSV (Excel)',
+                                            ),
+                                          ),
+                                        ],
+                                        child: IgnorePointer(
+                                          child: OutlinedButton.icon(
+                                            onPressed: null,
+                                            icon: const Icon(
+                                              Icons.ios_share_outlined,
+                                            ),
+                                            label: const Text('Exportar'),
+                                          ),
+                                        ),
+                                      ),
+                                      FilledButton.icon(
+                                        key: const Key('fab_nuevo_animal'),
+                                        onPressed:
+                                            state.hatos.isEmpty ||
+                                                state.operacionEnCurso
+                                            ? null
+                                            : () => _abrirFormulario(
+                                                context,
+                                                state,
+                                              ),
+                                        icon: const Icon(Icons.add),
+                                        label: const Text('Nuevo animal'),
+                                      ),
+                                    ],
                                   ),
                                 ],
                               ),
@@ -373,6 +441,14 @@ class _AnimalesScreenState extends State<AnimalesScreen> {
                                         context,
                                         animal,
                                       ),
+                                onVerHistorialPeso: () => Navigator.of(
+                                  context,
+                                ).push(
+                                  MaterialPageRoute(
+                                    builder: (_) =>
+                                        HistorialPesoScreen(animal: animal),
+                                  ),
+                                ),
                               );
                             }
 

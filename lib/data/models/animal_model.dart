@@ -18,6 +18,7 @@ class AnimalModel extends Animal {
     super.updatedAtMs,
     super.isDeleted,
     super.fotoPath,
+    super.notas,
   });
 
   factory AnimalModel.fromEntity(Animal entity) => AnimalModel(
@@ -36,6 +37,7 @@ class AnimalModel extends Animal {
         updatedAtMs: entity.updatedAtMs,
         isDeleted: entity.isDeleted,
         fotoPath: entity.fotoPath,
+        notas: entity.notas,
       );
 
   factory AnimalModel.fromMap(Map<String, Object?> map) {
@@ -71,6 +73,7 @@ class AnimalModel extends Animal {
           fechaAct.toUtc().millisecondsSinceEpoch,
       isDeleted: isDeleted,
       fotoPath: map['fotoPath'] as String?,
+      notas: map['notas'] as String?,
     );
   }
 
@@ -90,6 +93,7 @@ class AnimalModel extends Animal {
         'updatedAtMs': updatedAtMs,
         'isDeleted': isDeleted ? 1 : 0,
         'fotoPath': fotoPath,
+        'notas': notas,
       };
 
   /// Serialización exacta hacia el DTO de ASP.NET Core (`AnimalSyncDto`).

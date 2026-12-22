@@ -14,6 +14,7 @@ class AnimalCard extends StatelessWidget {
     required this.predio,
     required this.onEditar,
     required this.onEliminar,
+    this.onVerHistorialPeso,
   });
 
   final Animal animal;
@@ -21,6 +22,7 @@ class AnimalCard extends StatelessWidget {
   final Predio? predio;
   final VoidCallback? onEditar;
   final VoidCallback? onEliminar;
+  final VoidCallback? onVerHistorialPeso;
 
   @override
   Widget build(BuildContext context) {
@@ -128,6 +130,11 @@ class AnimalCard extends StatelessWidget {
                   icono: Icons.verified_outlined,
                   texto: 'Estado: ${animal.estado}',
                 ),
+                if (animal.notas != null && animal.notas!.trim().isNotEmpty)
+                  _EtiquetaDato(
+                    icono: Icons.sticky_note_2_outlined,
+                    texto: 'Con notas',
+                  ),
               ],
             ),
             const Divider(height: 20),
@@ -135,6 +142,13 @@ class AnimalCard extends StatelessWidget {
               alignment: WrapAlignment.end,
               spacing: 4,
               children: [
+                if (onVerHistorialPeso != null)
+                  TextButton.icon(
+                    key: Key('btn_historial_peso_${animal.numeroCaravana}'),
+                    onPressed: onVerHistorialPeso,
+                    icon: const Icon(Icons.monitor_weight_outlined, size: 18),
+                    label: const Text('Peso'),
+                  ),
                 TextButton.icon(
                   key: Key('btn_editar_${animal.numeroCaravana}'),
                   onPressed: onEditar,

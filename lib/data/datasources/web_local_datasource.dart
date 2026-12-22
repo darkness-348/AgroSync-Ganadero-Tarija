@@ -7,6 +7,7 @@ import '../../domain/entities/animal.dart';
 import '../models/animal_model.dart';
 import '../models/hato_model.dart';
 import '../models/predio_model.dart';
+import '../models/registro_peso_model.dart';
 import 'agro_local_datasource.dart';
 import 'datos_semilla_agrosync.dart';
 
@@ -17,6 +18,7 @@ class WebLocalDataSource implements AgroLocalDataSource {
   static const String _claveHatos = 'agrosync_tarija_hatos_v2';
   static const String _claveAnimales = 'agrosync_tarija_animales_v2';
   static const String _claveLastSync = 'agrosync_tarija_last_sync_ms_v2';
+  static const String _claveRegistrosPeso = 'agrosync_tarija_registros_peso_v1';
 
   final _animalesController = StreamController<List<AnimalModel>>.broadcast();
 
@@ -380,5 +382,38 @@ class WebLocalDataSource implements AgroLocalDataSource {
     if (!_animalesController.isClosed) {
       await _animalesController.close();
     }
+  }
+
+  @override
+  Future<List<RegistroPesoModel>> obtenerHistorialPeso(
+    String idAnimalFK,
+  ) async {
+    final registros = _leerLista(_claveRegistrosPeso)
+        .map(RegistroPesoModel.fromMap)
+        .where((r) => r.idAnimalFK == idAnimalFK)
+        .toList()
+      ..sort((a, b) => a.fecha.compareTo(b.fecha));
+    return registros;
+  }
+
+  @override
+  Future<RegistroPesoModel> agregarRegistroPeso(
+    RegistroPesoModel registro,
+  ) async {
+    final actuales = _leerLista(
+      _claveRegistrosPeso,
+    ).map(RegistroPesoModel.fromMap).toList();
+    actuales.add(registro);
+    _guardarLista(_claveRegistrosPeso, actuales.map((r) => r.toMap()).toList());
+    return registro;
+  }
+
+  @override
+  Future<void> eliminarRegistroPeso(String idRegistro) async {
+    final actuales = _leerLista(_claveRegistrosPeso)
+        .map(RegistroPesoModel.fromMap)
+        .where((r) => r.idRegistro != idRegistro)
+        .toList();
+    _guardarLista(_claveRegistrosPeso, actuales.map((r) => r.toMap()).toList());
   }
 }

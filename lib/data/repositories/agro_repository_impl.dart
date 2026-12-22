@@ -1,9 +1,11 @@
 import '../../domain/entities/animal.dart';
 import '../../domain/entities/hato.dart';
 import '../../domain/entities/predio.dart';
+import '../../domain/entities/registro_peso.dart';
 import '../../domain/repositories/agro_repository.dart';
 import '../datasources/agro_local_datasource.dart';
 import '../models/animal_model.dart';
+import '../models/registro_peso_model.dart';
 
 /// Implementación del contrato AgroRepository (capa de Datos -> implementa Dominio).
 class AgroRepositoryImpl implements AgroRepository {
@@ -73,4 +75,18 @@ class AgroRepositoryImpl implements AgroRepository {
 
   @override
   Future<void> cerrar() => localDataSource.cerrar();
+
+  @override
+  Future<List<RegistroPeso>> obtenerHistorialPeso(String idAnimalFK) =>
+      localDataSource.obtenerHistorialPeso(idAnimalFK);
+
+  @override
+  Future<RegistroPeso> agregarRegistroPeso(RegistroPeso registro) =>
+      localDataSource.agregarRegistroPeso(
+        RegistroPesoModel.fromEntity(registro),
+      );
+
+  @override
+  Future<void> eliminarRegistroPeso(String idRegistro) =>
+      localDataSource.eliminarRegistroPeso(idRegistro);
 }

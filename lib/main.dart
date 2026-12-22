@@ -22,14 +22,17 @@ class AgroSyncApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider<AgroBloc>(
-      create: (_) => InjectionContainer.crearAgroBloc(repository: repository)
-        ..add(const CargarDatosInicialesEvent()),
-      child: MaterialApp(
-        title: 'AgroSync Ganadero Tarija',
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.claro(),
-        home: const HomeShell(),
+    return RepositoryProvider<AgroRepository>.value(
+      value: repository,
+      child: BlocProvider<AgroBloc>(
+        create: (_) => InjectionContainer.crearAgroBloc(repository: repository)
+          ..add(const CargarDatosInicialesEvent()),
+        child: MaterialApp(
+          title: 'AgroSync Ganadero Tarija',
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.claro(),
+          home: const HomeShell(),
+        ),
       ),
     );
   }

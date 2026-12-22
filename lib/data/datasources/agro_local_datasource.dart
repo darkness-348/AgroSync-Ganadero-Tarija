@@ -1,6 +1,7 @@
 import '../models/animal_model.dart';
 import '../models/hato_model.dart';
 import '../models/predio_model.dart';
+import '../models/registro_peso_model.dart';
 
 /// Contrato de fuente de datos local (SQLite nativo o localStorage en Web)
 /// con soporte Offline-First (Soft Delete, LWW Epoch UTC y transacciones de sincronización).
@@ -41,4 +42,11 @@ abstract class AgroLocalDataSource {
   Future<void> guardarLastSyncMs(int epochMs);
 
   Future<void> cerrar();
+
+  /// Historial de pesajes de un animal, ordenado por fecha ascendente (RF-09).
+  Future<List<RegistroPesoModel>> obtenerHistorialPeso(String idAnimalFK);
+
+  Future<RegistroPesoModel> agregarRegistroPeso(RegistroPesoModel registro);
+
+  Future<void> eliminarRegistroPeso(String idRegistro);
 }

@@ -6,6 +6,7 @@ import 'package:agrosync_ganadero_tarija/domain/entities/animal.dart';
 import 'package:agrosync_ganadero_tarija/domain/entities/hato.dart';
 import 'package:agrosync_ganadero_tarija/domain/entities/predio.dart';
 import 'package:agrosync_ganadero_tarija/domain/entities/protocolo_recall.dart';
+import 'package:agrosync_ganadero_tarija/domain/entities/registro_peso.dart';
 import 'package:agrosync_ganadero_tarija/domain/repositories/agro_repository.dart';
 import 'package:agrosync_ganadero_tarija/domain/usecases/crear_animal_usecase.dart';
 import 'package:agrosync_ganadero_tarija/presentation/bloc/agro_event.dart';
@@ -143,6 +144,17 @@ class _FakeAgroRepository implements AgroRepository {
   Future<void> cerrar() async {
     await _streamController.close();
   }
+
+  @override
+  Future<List<RegistroPeso>> obtenerHistorialPeso(String idAnimalFK) async =>
+      [];
+
+  @override
+  Future<RegistroPeso> agregarRegistroPeso(RegistroPeso registro) async =>
+      registro;
+
+  @override
+  Future<void> eliminarRegistroPeso(String idRegistro) async {}
 }
 
 void main() {

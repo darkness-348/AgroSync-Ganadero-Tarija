@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/media/foto_animal_provider.dart';
 import '../../domain/entities/animal.dart';
 import '../../domain/entities/hato.dart';
 import '../../domain/entities/predio.dart';
@@ -44,7 +45,10 @@ class AnimalCard extends StatelessWidget {
                 CircleAvatar(
                   backgroundColor: esquema.primaryContainer,
                   foregroundColor: esquema.onPrimaryContainer,
-                  child: const Icon(Icons.sell_outlined, size: 20),
+                  backgroundImage: fotoAnimalProvider(animal.fotoPath),
+                  child: fotoAnimalProvider(animal.fotoPath) == null
+                      ? const Icon(Icons.sell_outlined, size: 20)
+                      : null,
                 ),
                 const SizedBox(width: 12),
                 Expanded(

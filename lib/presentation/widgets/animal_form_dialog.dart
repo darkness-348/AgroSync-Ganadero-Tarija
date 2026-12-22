@@ -1,6 +1,11 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../core/media/foto_animal_provider.dart';
 import '../../domain/entities/animal.dart';
 import '../../domain/entities/hato.dart';
 
@@ -37,6 +42,8 @@ class _AnimalFormDialogState extends State<AnimalFormDialog> {
   late String _sexoSeleccionado;
   late String _estadoSeleccionado;
   DateTime? _fechaNacimiento;
+  String? _fotoPath;
+  bool _cargandoFoto = false;
 
   bool get _esEdicion => widget.animalExistente != null;
 
@@ -60,6 +67,31 @@ class _AnimalFormDialogState extends State<AnimalFormDialog> {
     _sexoSeleccionado = existente?.sexo ?? 'Macho';
     _estadoSeleccionado = existente?.estado ?? 'Activo';
     _fechaNacimiento = existente?.fechaNacimiento;
+    _fotoPath = existente?.fotoPath;
+  }
+
+  Future<void> _elegirFotoDeGaleria() async {
+    setState(() => _cargandoFoto = true);
+    try {
+      final archivo = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1280,
+        imageQuality: 85,
+      );
+      if (archivo == null) return;
+
+      final String nuevaFoto;
+      if (kIsWeb) {
+        final bytes = await archivo.readAsBytes();
+        final mime = archivo.mimeType ?? 'image/jpeg';
+        nuevaFoto = 'data:$mime;base64,${base64Encode(bytes)}';
+      } else {
+        nuevaFoto = archivo.path;
+      }
+      if (mounted) setState(() => _fotoPath = nuevaFoto);
+    } finally {
+      if (mounted) setState(() => _cargandoFoto = false);
+    }
   }
 
   @override
@@ -88,6 +120,7 @@ class _AnimalFormDialogState extends State<AnimalFormDialog> {
       estado: _estadoSeleccionado,
       estadoSync: 'PENDIENTE',
       fechaActualizacion: DateTime.now(),
+      fotoPath: _fotoPath,
     );
 
     Navigator.of(context).pop(resultado);
@@ -110,6 +143,52 @@ class _AnimalFormDialogState extends State<AnimalFormDialog> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const Text('Completa los campos marcados con *'),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  CircleAvatar(
+                    radius: 32,
+                    backgroundImage: fotoAnimalProvider(_fotoPath),
+                    child: _cargandoFoto
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : fotoAnimalProvider(_fotoPath) == null
+                        ? const Icon(Icons.pets, size: 28)
+                        : null,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      children: [
+                        OutlinedButton.icon(
+                          key: const Key('btn_agregar_foto'),
+                          onPressed: _cargandoFoto
+                              ? null
+                              : _elegirFotoDeGaleria,
+                          icon: const Icon(Icons.photo_library_outlined),
+                          label: Text(
+                            _fotoPath == null ? 'Agregar foto' : 'Cambiar foto',
+                          ),
+                        ),
+                        if (_fotoPath != null)
+                          TextButton.icon(
+                            key: const Key('btn_quitar_foto'),
+                            onPressed: _cargandoFoto
+                                ? null
+                                : () => setState(() => _fotoPath = null),
+                            icon: const Icon(Icons.delete_outline),
+                            label: const Text('Quitar'),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
               const SizedBox(height: 14),
               TextFormField(
                 key: const Key('campo_caravana'),

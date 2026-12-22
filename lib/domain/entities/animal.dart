@@ -26,6 +26,7 @@ class Animal extends Equatable {
     SyncStatus? syncStatus,
     int? updatedAtMs,
     this.isDeleted = false,
+    this.fotoPath,
   }) : syncStatus =
            syncStatus ??
            (estadoSync == 'SINCRONIZADO'
@@ -51,6 +52,9 @@ class Animal extends Equatable {
   final int updatedAtMs;
   final bool isDeleted;
 
+  /// Ruta local (o data URI en Web) de la foto del bovino. Adjunto local: no viaja al backend de sincronización.
+  final String? fotoPath;
+
   bool get estaSincronizado => syncStatus == SyncStatus.synced;
 
   Animal copyWith({
@@ -68,6 +72,7 @@ class Animal extends Equatable {
     SyncStatus? syncStatus,
     int? updatedAtMs,
     bool? isDeleted,
+    Object? fotoPath = _sinCambio,
   }) {
     final nuevoSyncStatus =
         syncStatus ??
@@ -104,6 +109,9 @@ class Animal extends Equatable {
               ? fechaActualizacion.toUtc().millisecondsSinceEpoch
               : this.updatedAtMs),
       isDeleted: isDeleted ?? this.isDeleted,
+      fotoPath: identical(fotoPath, _sinCambio)
+          ? this.fotoPath
+          : fotoPath as String?,
     );
   }
 
@@ -123,6 +131,7 @@ class Animal extends Equatable {
         syncStatus,
         updatedAtMs,
         isDeleted,
+        fotoPath,
       ];
 }
 

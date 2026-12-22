@@ -38,7 +38,7 @@ class SqliteLocalDataSource implements AgroLocalDataSource {
 
     _db = await openDatabase(
       ruta,
-      version: 2,
+      version: 3,
       onConfigure: (db) async {
         await db.execute('PRAGMA foreign_keys = ON');
       },
@@ -64,6 +64,9 @@ class SqliteLocalDataSource implements AgroLocalDataSource {
               valorInt INTEGER NOT NULL
             )
           ''');
+        }
+        if (oldVersion < 3) {
+          await db.execute('ALTER TABLE Animal ADD COLUMN fotoPath TEXT');
         }
       },
     );
@@ -132,6 +135,7 @@ class SqliteLocalDataSource implements AgroLocalDataSource {
         fechaActualizacion TEXT NOT NULL,
         updatedAtMs INTEGER NOT NULL,
         isDeleted INTEGER NOT NULL DEFAULT 0,
+        fotoPath TEXT,
         FOREIGN KEY (idHatoFK) REFERENCES Hato(idHato)
       )
     ''');

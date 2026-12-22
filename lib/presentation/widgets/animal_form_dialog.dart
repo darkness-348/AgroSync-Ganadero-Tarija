@@ -1,6 +1,7 @@
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
@@ -47,6 +48,12 @@ class _AnimalFormDialogState extends State<AnimalFormDialog> {
 
   bool get _esEdicion => widget.animalExistente != null;
 
+  /// La cámara solo se ofrece en Android/iOS: en Web y Desktop image_picker no la soporta.
+  bool get _camaraDisponible =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
+
   @override
   void initState() {
     super.initState();
@@ -70,11 +77,11 @@ class _AnimalFormDialogState extends State<AnimalFormDialog> {
     _fotoPath = existente?.fotoPath;
   }
 
-  Future<void> _elegirFotoDeGaleria() async {
+  Future<void> _elegirFoto(ImageSource origen) async {
     setState(() => _cargandoFoto = true);
     try {
       final archivo = await ImagePicker().pickImage(
-        source: ImageSource.gallery,
+        source: origen,
         maxWidth: 1280,
         imageQuality: 85,
       );
@@ -145,45 +152,105 @@ class _AnimalFormDialogState extends State<AnimalFormDialog> {
               const Text('Completa los campos marcados con *'),
               const SizedBox(height: 14),
               Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  CircleAvatar(
-                    radius: 32,
-                    backgroundImage: fotoAnimalProvider(_fotoPath),
-                    child: _cargandoFoto
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : fotoAnimalProvider(_fotoPath) == null
-                        ? const Icon(Icons.pets, size: 28)
-                        : null,
+                  InkWell(
+                    key: const Key('avatar_foto_animal'),
+                    customBorder: const CircleBorder(),
+                    onTap: _cargandoFoto
+                        ? null
+                        : () => _elegirFoto(ImageSource.gallery),
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        CircleAvatar(
+                          radius: 32,
+                          backgroundColor: Theme.of(
+                            context,
+                          ).colorScheme.primaryContainer,
+                          backgroundImage: fotoAnimalProvider(_fotoPath),
+                          child: _cargandoFoto
+                              ? const SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : fotoAnimalProvider(_fotoPath) == null
+                              ? const Icon(Icons.pets, size: 28)
+                              : null,
+                        ),
+                        if (!_cargandoFoto)
+                          Positioned(
+                            bottom: -2,
+                            right: -2,
+                            child: Container(
+                              padding: const EdgeInsets.all(4),
+                              decoration: BoxDecoration(
+                                color: Theme.of(context).colorScheme.primary,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: Theme.of(context).colorScheme.surface,
+                                  width: 2,
+                                ),
+                              ),
+                              child: Icon(
+                                Icons.add_a_photo_outlined,
+                                size: 13,
+                                color: Theme.of(context).colorScheme.onPrimary,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: Wrap(
-                      spacing: 8,
-                      runSpacing: 4,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        OutlinedButton.icon(
-                          key: const Key('btn_agregar_foto'),
-                          onPressed: _cargandoFoto
-                              ? null
-                              : _elegirFotoDeGaleria,
-                          icon: const Icon(Icons.photo_library_outlined),
-                          label: Text(
-                            _fotoPath == null ? 'Agregar foto' : 'Cambiar foto',
-                          ),
+                        Text(
+                          'Foto del bovino (opcional)',
+                          style: Theme.of(context).textTheme.labelLarge,
                         ),
-                        if (_fotoPath != null)
-                          TextButton.icon(
-                            key: const Key('btn_quitar_foto'),
-                            onPressed: _cargandoFoto
-                                ? null
-                                : () => setState(() => _fotoPath = null),
-                            icon: const Icon(Icons.delete_outline),
-                            label: const Text('Quitar'),
-                          ),
+                        const SizedBox(height: 6),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          children: [
+                            OutlinedButton.icon(
+                              key: const Key('btn_agregar_foto'),
+                              onPressed: _cargandoFoto
+                                  ? null
+                                  : () => _elegirFoto(ImageSource.gallery),
+                              icon: const Icon(Icons.photo_library_outlined),
+                              label: Text(
+                                _fotoPath == null
+                                    ? 'Elegir de galería'
+                                    : 'Cambiar foto',
+                              ),
+                            ),
+                            if (_camaraDisponible)
+                              OutlinedButton.icon(
+                                key: const Key('btn_tomar_foto'),
+                                onPressed: _cargandoFoto
+                                    ? null
+                                    : () => _elegirFoto(ImageSource.camera),
+                                icon: const Icon(Icons.photo_camera_outlined),
+                                label: const Text('Tomar foto'),
+                              ),
+                            if (_fotoPath != null)
+                              TextButton.icon(
+                                key: const Key('btn_quitar_foto'),
+                                onPressed: _cargandoFoto
+                                    ? null
+                                    : () => setState(() => _fotoPath = null),
+                                icon: const Icon(Icons.delete_outline),
+                                label: const Text('Quitar'),
+                              ),
+                          ],
+                        ),
                       ],
                     ),
                   ),

@@ -16,9 +16,9 @@
 </div>
 
 <p align="center">
-  <img src="https://images.unsplash.com/photo-1683592042069-cb631de451c2?auto=format&fit=crop&w=1400&q=80" width="100%" alt="Ganadería en pastizal" />
+  <img src="docs/screenshots/campo_caraparari_productor.jpg" width="100%" alt="Hato ganadero y productor en un corral de Caraparí, Tarija" />
   <br/>
-  <sub>Foto: <a href="https://unsplash.com/@saundelr">Leslie Saunders</a> en <a href="https://unsplash.com">Unsplash</a></sub>
+  <sub>Foto real tomada en campo en Caraparí, Tarija (no stock)</sub>
 </p>
 
 ---
@@ -185,6 +185,28 @@ Ubicado en `lib/presentation/screens/active_recall_screen.dart` y alimentado por
 
 ---
 
+## 🆕 Capturas de las funciones nuevas (Notas, Historial de Peso y Exportación)
+
+<div align="center">
+
+| 📝 Notas de campo (formulario) | 🏷️ Ficha con etiqueta "Con notas" |
+| :--: | :--: |
+| <img src="docs/screenshots/notas_formulario.jpg" width="340"/> | <img src="docs/screenshots/notas_chip.jpg" width="340"/> |
+
+| 📈 Historial de peso (gráfico, fl_chart) | 📤 Menú Exportar (PDF / CSV) |
+| :--: | :--: |
+| <img src="docs/screenshots/historial_peso_grafico.jpg" width="340"/> | <img src="docs/screenshots/exportar_menu.jpg" width="340"/> |
+
+| 🖨️ Vista previa del PDF exportado |
+| :--: |
+| <img src="docs/screenshots/exportar_pdf_preview.jpg" width="420"/> |
+
+</div>
+
+Todas las capturas se tomaron sobre el **.apk Release firmado** en un dispositivo Android físico.
+
+---
+
 ## 🚀 Cómo clonar, probar y ejecutar
 
 ```bash
@@ -268,8 +290,8 @@ Implementado en la rama `feat/actividad9-empaquetado-release` e integrado en `ma
 | :-- | :--: | :--: |
 | `app-debug.apk` (Debug sin R8) | **156.94 MB** | — |
 | `app-release.apk` (Universal Release firmado + R8) | **54.88 MB** | **-65.0%** |
-| `app-arm64-v8a-release.apk` (Split-per-ABI + R8) | **18.95 MB** | **-87.9%** |
-| `app-armeabi-v7a-release.apk` (Split-per-ABI + R8) | **16.82 MB** | **-89.3%** |
+| `app-arm64-v8a-release.apk` (Split-per-ABI + R8) | **20.35 MB** | **-87.0%** |
+| `app-armeabi-v7a-release.apk` (Split-per-ABI + R8) | **18.30 MB** | **-88.3%** |
 
 ---
 
@@ -277,7 +299,9 @@ Implementado en la rama `feat/actividad9-empaquetado-release` e integrado en `ma
 
 - [ ] 🔄 Sincronización HTTP real con backend remoto
 - [ ] 🤖 Clasificación con IA / TFLite sobre fotos del ganado
-- [ ] 📄 Reportes en PDF para auditoría SENASAG
+- [x] 📄 Reportes en PDF/CSV del inventario bovino
+- [x] 📝 Notas de campo por animal
+- [x] 📈 Historial de peso con gráfico
 - [x] 🧠 Módulo Active Recall de protocolos de campo
 - [x] 🧩 Arquitectura UDF inmutable con `flutter_bloc`
 - [x] 🗄️ Persistencia local real en SQLite
